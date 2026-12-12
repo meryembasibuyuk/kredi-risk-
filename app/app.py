@@ -198,7 +198,7 @@ with t1:
         risk = taban_orani_duzelt(ham_risk, EGITIM_TEMERRUT_ORANI, hedef_oran / 100) if uyarlandi else ham_risk
         esik_onay, esik_red = esikleri_hesapla(hedef_oran / 100 if uyarlandi else None)
         st.session_state["s"] = dict(
-            girdi=girdi, risk=risk, uyarlandi=uyarlandi, hedef_oran=hedef_oran, esik_onay=esik_onay, esik_red=esik_red,
+            girdi=girdi, risk=risk, ham_risk=ham_risk, uyarlandi=uyarlandi, hedef_oran=hedef_oran, esik_onay=esik_onay, esik_red=esik_red,
             kart_limiti=kart_limiti,
             ort_borc=ort_borc, yas=yas, aylik_gelir=aylik_gelir, istenen_tutar=istenen_tutar, vade=vade,
             mevcut_borc=mevcut_borc, gelir_belgesi=gelir_belgesi, findeks=findeks)
@@ -264,6 +264,19 @@ with t1:
             c1, c2 = st.columns(2)
             c1.metric("Yeni risk", f"%{yeni_risk * 100:.1f}", f"{(yeni_risk - risk) * 100:+.1f} puan", delta_color="inverse")
             c2.metric("Yeni karar", karar_ver(yeni_risk, e_onay, e_red))
+
+        with st.expander("🌍 Aynı profil, farklı popülasyon: Tayvan ve Türkiye karşılaştırması"):
+            kiyas = []
+            for ad, oran in (("Tayvan eğitim verisi (uyarlama yok)", None),
+                             (f"Türkiye, kredi kartı (%{kart_tr:.2f})", kart_tr / 100),
+                             (f"Türkiye, ihtiyaç kredisi (%{ihtiyac_tr:.2f})", ihtiyac_tr / 100)):
+                r = s["ham_risk"] if oran is None else taban_orani_duzelt(s["ham_risk"], EGITIM_TEMERRUT_ORANI, oran)
+                eo, er = esikleri_hesapla(oran)
+                kiyas.append({"Popülasyon": ad, "Risk (%)": round(r * 100, 1), "Onay eşiği (%)": round(eo * 100),
+                              "Karar": karar_ver(r, eo, er)})
+            st.dataframe(pd.DataFrame(kiyas), hide_index=True)
+            st.caption("Aynı kişi, temerrüt oranı düşük bir popülasyonda daha düşük riskli görünür; karar eşiği de buna göre yeniden hesaplanır. "
+                       "Kişinin sıralaması (diğer müşterilere göre ne kadar riskli olduğu) her üç satırda da aynıdır.")
 
         with st.expander("Ne farklı olsaydı? (sabit senaryolar)"):
             st.dataframe(analiz.senaryolar(model, girdi, e_onay, e_red, duzelt), hide_index=True)
@@ -337,6 +350,14 @@ with t2:
             "Kaynak": r.kaynak_durumu,
         } for r in sonuclar])
         st.dataframe(tablo, width="stretch", hide_index=True)
+        uygun = tablo[tablo["Ön uygunluk"] != "Uygun değil"]
+        if len(uygun):
+            gr1, gr2 = st.columns(2)
+            gr1.markdown("**Aylık taksit (TL)**")
+            gr1.bar_chart(uygun.set_index("Banka")["Aylık taksit (TL)"])
+            gr2.markdown("**Toplam geri ödeme (TL)**")
+            gr2.bar_chart(uygun.set_index("Banka")["Toplam geri ödeme (TL)"])
+            st.caption("Yalnızca şartları sağlanan bankalar gösterilir. Faizler referans değerdir, masraf ve sigorta dahil değildir.")
 
         for r in sonuclar:
             if r.notlar:
@@ -390,6 +411,16 @@ with t4:
     else:
         st.info("Grafik yok. Üretmek için: `python src/model_gorselleri.py`")
 
+    st.subheader("Model ne kadar ayırt edici? (ROC ve karar bölgeleri)")
+    r1, r2 = st.columns([1, 1.6])
+    roc_png = os.path.join(KOK, "reports", "roc_egrisi.png")
+    bolge_png = os.path.join(KOK, "reports", "karar_bolgeleri.png")
+    if os.path.exists(roc_png):
+        r1.image(roc_png)
+    if os.path.exists(bolge_png):
+        r2.image(bolge_png)
+        r2.caption("Bölgeler artan risk sırasındadır. Türkiye uyarlamasında sınıf payları hedef orana göre ağırlıklandırılmıştır.")
+
     st.subheader("Olasılıklar ne kadar güvenilir? (kalibrasyon)")
     k1, k2 = st.columns([1, 1])
     with k1:
@@ -436,6 +467,12 @@ with t7:
         c.metric(ad.get(r["urun"], r["urun"]), f"%{r['takip_orani_yuzde']:.2f}", f"{r['tarih']}", delta_color="off")
     st.caption("Kaynak: BDDK verileri, haber sitesi aktarımıyla (resmi bültenle teyit edilmeli). Kredi kartı ve ihtiyaç kredisi oranları, "
                "Başvuru sekmesindeki Türkiye senaryosunun hedef temerrüt oranıdır ve karar eşiklerini belirler.")
+    duy_png = os.path.join(KOK, "reports", "duyarlilik_analizi.png")
+    if os.path.exists(duy_png):
+        st.subheader("Hedef oran varsayımı sonucu ne kadar etkiler?")
+        st.image(duy_png)
+        st.caption("Onay eşiği hedef orana neredeyse duyarsızdır; oran arttıkça Manuel İnceleme ve Reddet bölgeleri büyür "
+                   "(`reports/duyarlilik_analizi.md`).")
     tbb = pd.read_csv(os.path.join(KOK, "data", "external", "tbb_takip.csv"))
     st.subheader("Yasal takibe giren kişi sayısı (aylık)")
     st.line_chart(tbb.set_index("donem")[["kredi_karti_takip_kisi", "bireysel_kredi_takip_kisi"]])

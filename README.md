@@ -32,6 +32,19 @@ eğitim verisi olarak lisansı ve kaynağı belgeli UCI veri seti kullanılmış
 Sınırlılıklar gizlenmez: veri 2005 Tayvan'a aittir, ihtiyaç kredisi için doğrulanmamıştır, olasılıklar %22,1'lik eğitim taban oranına bağlıdır
 (ayrıntı: `docs/model_notlari.md`). Bu nedenle çıktı bir karar değil, **karar destek** önerisidir.
 
+## Sistem Akışı
+
+```mermaid
+flowchart LR
+    A["UCI verisi<br/>(Tayvan, 2005, CC BY 4.0)"] --> B["Oransal özellikler<br/>(para birimine bağımsız)"]
+    B --> C["Kalibre Random Forest<br/>(sigmoid / isotonic seçimi)"]
+    D["BDDK takip oranı<br/>(kart %5,70 / ihtiyaç %6,75)"] --> E["Türkiye uyarlaması<br/>olasılık + eşik"]
+    C --> E
+    E --> F["Karar bölgeleri<br/>Onayla / Manuel / Reddet"]
+    F --> G["SHAP + LIME + karşı-olgusal öneriler"]
+    F --> H["Banka ön uygunluk<br/>(şartlar + referans faiz)"]
+```
+
 ## Kullanılan Yöntemler
 
 ### 1. Veri Seti ve Keşifsel Veri Analizi
@@ -90,6 +103,9 @@ Sistem, verilen kararların arkasındaki temel faktörleri de kullanıcıya aç�
 
 Sistem, Streamlit ile geliştirilmiş bir web arayüzü sunar (`streamlit run app/app.py`). Uygulamadaki özellikler:
 
+- Tayvan ve Türkiye karşılaştırması: aynı profilin farklı popülasyonlarda riski ve kararı
+- Banka karşılaştırmasında aylık taksit ve toplam geri ödeme grafikleri
+- "Model hakkında" sekmesinde ROC eğrisi ve karar bölgelerinin gerçek temerrüt oranları; "Türkiye görünümü" sekmesinde duyarlılık analizi
 - Kredi kartı ve kredi talebi bilgi formu (örnek sentetik profillerle)
 - Kredi geri ödememe (temerrüt) risk olasılığı ve karar önerisi
 - Bireysel tahmin açıklamaları (SHAP, LIME, medyan referanslı etki)
@@ -205,7 +221,9 @@ streamlit run app/app.py
 - [x] Kısıtlı karşı-olgusal açıklama araması (`src/oneri.py`)
 - [x] Global SHAP özet grafiği ve kalibrasyon eğrisi (`src/model_gorselleri.py`)
 - [x] Model karşılaştırmasında bootstrap güven aralıkları (`reports/model_karsilastirma.md`)
-- [ ] Dış doğrulama (ikinci veri seti)
+- [x] Türkiye uyarlaması: BDDK takip oranına göre olasılık ve eşik (`docs/model_notlari.md`)
+- [x] Hedef oran duyarlılık analizi (`reports/duyarlilik_analizi.md`)
+- [ ] Dış doğrulama (ikinci veri seti; Türkiye'de birey bazlı açık veri bulunmuyor)
 - [x] Notebook'lar güncel modele göre düzenlendi ve çıktılarıyla kaydedildi
 - [ ] Final raporu ve sunumun hazırlanması
 
@@ -230,6 +248,8 @@ Veri setinden kaynaklanabilecek yanlılıklar, model sınırlılıkları ve adil
 python src/train.py              # modeli eğitir, models/ altına yazar
 streamlit run app/app.py         # uygulamayı başlatır
 python src/adalet_analizi.py     # reports/adalet_analizi.md üretir
-python src/model_gorselleri.py   # global SHAP ve kalibrasyon grafiklerini üretir (reports/)
+python src/model_gorselleri.py   # global SHAP, kalibrasyon, ROC ve karar bölgeleri grafiklerini üretir (reports/)
+python src/duyarlilik.py         # hedef temerrüt oranı duyarlılık analizi (reports/duyarlilik_analizi.*)
+python src/model_karsilastirma.py # model karşılaştırması ve bootstrap güven aralıkları
 python -m unittest discover -s tests
 ```

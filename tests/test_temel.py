@@ -81,6 +81,17 @@ class TemelTest(unittest.TestCase):
         # maliyet oranı 5:1 ise kalibre olasılıkta teorik eşik 1/6'ya yakın olmalı
         self.assertAlmostEqual(hedef_orana_gore_esik(y, p, None, kaynak), 1 / 6, delta=0.03)
 
+    def test_duyarlilik_tablosu_bolge_paylari_toplami(self):
+        from duyarlilik import duyarlilik_tablosu
+        rng = np.random.default_rng(1)
+        p = rng.beta(1.2, 4, 5000)
+        y = (rng.random(5000) < p).astype(int)
+        t = duyarlilik_tablosu(y, p, y, p, 0.5, oranlar=(0.05, 0.10), kaynak=float(y.mean()))
+        payi = t[["Onayla payı", "Manuel İnceleme payı", "Reddet payı"]].sum(axis=1)
+        self.assertTrue(np.allclose(payi, 1.0))
+        # hedef oran arttıkça Onayla payı azalır
+        self.assertGreater(t["Onayla payı"].iloc[0], t["Onayla payı"].iloc[1])
+
 
 if __name__ == "__main__":
     unittest.main()

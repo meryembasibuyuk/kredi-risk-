@@ -14,9 +14,10 @@ import pandas as pd
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from sklearn.calibration import calibration_curve  # noqa: E402
+from sklearn.metrics import roc_auc_score, roc_curve  # noqa: E402
 
 import analiz  # noqa: E402
-from decision_support import KOK, MODEL_YOLU  # noqa: E402
+from decision_support import KOK, MODEL_YOLU, meta_yukle  # noqa: E402
 from features import oransal_ozellikler  # noqa: E402
 
 RAPOR = os.path.join(KOK, "reports")
@@ -76,11 +77,49 @@ def kalibrasyon(y, p):
     plt.close(fig)
 
 
+def roc_egrisi(y, p):
+    fpr, tpr, _ = roc_curve(y, p)
+    fig, ax = plt.subplots(figsize=(5, 5))
+    ax.plot([0, 1], [0, 1], "--", color="gray", label="Rastgele tahmin")
+    ax.plot(fpr, tpr, color="#2F6DB5", label=f"Model (AUC = {roc_auc_score(y, p):.3f})")
+    ax.set_xlabel("Yanlış pozitif oranı")
+    ax.set_ylabel("Doğru pozitif oranı (yakalama)")
+    ax.set_title("ROC eğrisi (test kümesi)")
+    ax.legend(loc="lower right")
+    plt.tight_layout()
+    fig.savefig(os.path.join(RAPOR, "roc_egrisi.png"), dpi=150)
+    plt.close(fig)
+
+
+def karar_bolgeleri_grafigi(meta):
+    """Tayvan ölçeği ve Türkiye uyarlaması için karar bölgelerinin payı ve gerçek temerrüt oranı."""
+    veri = {
+        f"Tayvan ölçeği (onay eşiği {meta['esik_onay']:.2f})": meta["test_karar_bolgeleri"],
+        f"Türkiye uyarlaması (onay eşiği {meta['turkiye']['esik_onay']:.2f})": meta["turkiye"]["test_karar_bolgeleri_agirlikli"],
+    }
+    sira, renkler = ("Onayla", "Manuel İnceleme", "Reddet"), ("#2E9E5B", "#E0A100", "#D64545")
+    fig, eksenler = plt.subplots(1, 2, figsize=(11, 4.5), sharey=True)
+    for ax, (baslik, b) in zip(eksenler, veri.items()):
+        oranlar = [b[k]["temerrut_orani"] * 100 for k in sira]
+        ax.bar(sira, oranlar, color=renkler)
+        for i, k in enumerate(sira):
+            ax.text(i, oranlar[i] + 1, f"%{oranlar[i]:.0f}\n(müşteri payı %{b[k]['pay'] * 100:.{1 if b[k]['pay'] < 0.01 else 0}f})", ha="center", fontsize=9)
+        ax.set_title(baslik)
+        ax.set_ylabel("Gerçek temerrüt oranı (%)")
+        ax.set_ylim(0, 85)
+    plt.tight_layout()
+    fig.savefig(os.path.join(RAPOR, "karar_bolgeleri.png"), dpi=150)
+    plt.close(fig)
+
+
 def main():
     model = joblib.load(MODEL_YOLU)
     test = analiz.test_verisi()
     X, y = oransal_ozellikler(test), test[analiz.HEDEF]
-    kalibrasyon(y, model.predict_proba(X)[:, 1])
+    p = model.predict_proba(X)[:, 1]
+    kalibrasyon(y, p)
+    roc_egrisi(y, p)
+    karar_bolgeleri_grafigi(meta_yukle())
     print(global_shap(model, X).round(3))
     print("Yazıldı:", RAPOR)
 

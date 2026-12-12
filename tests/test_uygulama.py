@@ -45,6 +45,8 @@ class UygulamaTest(unittest.TestCase):
         self.assertEqual(len(at.exception), 0, [e.message for e in at.exception])
         metin = _tum_metin(at)
         self.assertIn("karar eşikleri bu orana göre hesaplandı", metin)
+        self.assertEqual(len(at.exception), 0)
+        self.assertTrue(any("Tayvan ve Türkiye karşılaştırması" in e.label for e in at.expander))
 
 
 if __name__ == "__main__":
