@@ -19,6 +19,27 @@
     "yanlis_onay": 5,
     "yanlis_ret": 1
   },
+  "turkiye": {
+    "hedef_temerrut_orani": 0.057,
+    "hedef_kaynagi": "BDDK kredi kartı takip oranı (data/external/bddk_takip_oranlari.csv)",
+    "esik_onay": 0.16,
+    "esik_red": 0.5,
+    "yontem": "Olasılıklar logit kaydırmasıyla hedef orana uyarlanır; eşik, önem ağırlıklı maliyetle eğitim OOF verisinde seçilir",
+    "test_karar_bolgeleri_agirlikli": {
+      "Onayla": {
+        "pay": 0.923,
+        "temerrut_orani": 0.038
+      },
+      "Manuel İnceleme": {
+        "pay": 0.074,
+        "temerrut_orani": 0.27
+      },
+      "Reddet": {
+        "pay": 0.003,
+        "temerrut_orani": 0.593
+      }
+    }
+  },
   "esik_secimi": "Egitim verisinde 5 katli capraz dogrulama (out-of-fold) olasiliklariyla",
   "test_metrikleri": {
     "roc_auc": 0.7642,

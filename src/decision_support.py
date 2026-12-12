@@ -15,6 +15,27 @@ HAM_VERI_YOLU = os.path.join(KOK, "data", "raw", "UCI_Credit_Card.csv")
 META_YOLU = os.path.join(KOK, "models", "model_metadata.json")
 
 
+BDDK_TAKIP_YOLU = os.path.join(KOK, "data", "external", "bddk_takip_oranlari.csv")
+OOF_YOLU = os.path.join(KOK, "models", "oof_olasiliklari.npz")
+
+
+def bddk_takip_orani(urun: str = "kredi_karti", yol: str = BDDK_TAKIP_YOLU) -> float:
+    """BDDK takip oranını (0-1) döndürür. Türkiye senaryosunun hedef temerrüt oranı olarak kullanılır."""
+    import pandas as pd
+
+    tablo = pd.read_csv(yol, encoding="utf-8")
+    satir = tablo[tablo["urun"] == urun]
+    if satir.empty:
+        raise KeyError(f"BDDK takip oranı bulunamadı: {urun}")
+    return float(satir["takip_orani_yuzde"].iloc[0]) / 100.0
+
+
+def bddk_takip_tablosu(yol: str = BDDK_TAKIP_YOLU):
+    import pandas as pd
+
+    return pd.read_csv(yol, encoding="utf-8")
+
+
 def ham_veri_yolu() -> str:
     """Ham veri dosyasının yolu; yoksa nereden indirileceğini söyleyen anlaşılır bir hata verir."""
     if not os.path.exists(HAM_VERI_YOLU):
@@ -204,3 +225,35 @@ def onay_yolu_adimlari(
         )
 
     return adimlar
+
+
+def _kaydir_dizi(p, kaynak_oran: float, hedef_oran: float):
+    """taban_orani_duzelt'in dizi (numpy) sürümü."""
+    import numpy as np
+
+    p = np.clip(np.asarray(p, dtype=float), 1e-6, 1 - 1e-6)
+    logit = lambda x: np.log(x / (1 - x))
+    z = logit(p) - logit(kaynak_oran) + logit(hedef_oran)
+    return 1 / (1 + np.exp(-z))
+
+
+def hedef_orana_gore_esik(y, p_ham, hedef_oran: float | None = None, kaynak_oran: float = EGITIM_TEMERRUT_ORANI,
+                          yanlis_onay: float = 5.0, yanlis_ret: float = 1.0, ust_sinir: float = 0.50) -> float:
+    """Maliyet-optimal onay eşiğini hedef popülasyonun temerrüt oranına göre hesaplar.
+
+    y, p_ham: EĞİTİM verisindeki gerçek etiketler ve out-of-fold (ham, Tayvan oranına kalibre) olasılıklar.
+    Hedef oran farklıysa olasılıklar logit kaydırmasıyla uyarlanır ve her örnek, hedef popülasyondaki sınıf
+    payını yansıtacak şekilde ağırlıklandırılır (önem ağırlığı): temerrüt -> hedef/kaynak,
+    temerrütsüz -> (1-hedef)/(1-kaynak). Hedef = kaynak ise ağırlıklar 1'dir (klasik eşik seçimi).
+    """
+    import numpy as np
+
+    y = np.asarray(y)
+    if hedef_oran is None or abs(hedef_oran - kaynak_oran) < 1e-9:
+        p, w = np.asarray(p_ham, dtype=float), np.ones(len(y))
+    else:
+        p = _kaydir_dizi(p_ham, kaynak_oran, hedef_oran)
+        w = np.where(y == 1, hedef_oran / kaynak_oran, (1 - hedef_oran) / (1 - kaynak_oran))
+    adaylar = np.round(np.arange(0.01, ust_sinir, 0.01), 2)
+    maliyet = [float((w * np.where(y == 1, yanlis_onay * (p < e), yanlis_ret * (p >= e))).sum()) for e in adaylar]
+    return float(adaylar[int(np.argmin(maliyet))])

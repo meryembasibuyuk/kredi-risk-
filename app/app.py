@@ -12,8 +12,8 @@ import pandas as pd  # noqa: E402
 import analiz  # noqa: E402
 import bank_matching  # noqa: E402
 import xai  # noqa: E402
-from decision_support import (EGITIM_TEMERRUT_ORANI, MODEL_YOLU, karar_ver, meta_yukle,  # noqa: E402
-                              taban_orani_duzelt)
+from decision_support import (EGITIM_TEMERRUT_ORANI, MODEL_YOLU, OOF_YOLU, bddk_takip_tablosu,  # noqa: E402
+                              hedef_orana_gore_esik, karar_ver, meta_yukle, taban_orani_duzelt)
 from features import OZELLIK_SIRASI, kullanici_ozellikleri, oransal_ozellikler  # noqa: E402
 from metin import aciklama_metni  # noqa: E402
 from oneri import hedef_bolge_esigi, onay_yollari  # noqa: E402
@@ -58,6 +58,22 @@ ESIK_RED = meta["esik_red"]
 
 
 @st.cache_data
+def oof_yukle():
+    import numpy as np
+    d = np.load(OOF_YOLU)
+    return d["y"], d["p"]
+
+
+@st.cache_data
+def esikleri_hesapla(hedef_oran: float | None):
+    """Eşikler yalnızca eğitim verisinin out-of-fold olasılıklarıyla, hedef popülasyon oranına göre seçilir."""
+    if hedef_oran is None:
+        return ESIK_ONAY, ESIK_RED
+    y, p = oof_yukle()
+    return hedef_orana_gore_esik(y, p, hedef_oran), ESIK_RED
+
+
+@st.cache_data
 def test_hazirla():
     df = analiz.test_verisi()
     X = oransal_ozellikler(df)
@@ -89,14 +105,14 @@ KARAR_ACIKLAMA = {"Onayla": "Risk düşük; otomatik onay bölgesinde.",
                   "Reddet": "Risk yüksek; reddedilme bölgesinde."}
 
 
-def risk_karti(risk: float, karar: str):
+def risk_karti(risk: float, karar: str, esik_onay: float, esik_red: float):
     renk, zemin = RENK[karar]
     st.markdown(
         f'<div class="karar" style="--c:{renk};--bg:{zemin}">'
         f'<p class="b">Temerrüt risk olasılığı</p><p class="r">%{risk * 100:.1f}</p>'
         f'<p class="k">Karar önerisi: {karar}</p>'
         f'<p class="b">{KARAR_ACIKLAMA[karar]}</p></div>', unsafe_allow_html=True)
-    onay, red = ESIK_ONAY * 100, ESIK_RED * 100
+    onay, red = esik_onay * 100, esik_red * 100
     konum = min(max(risk * 100, 0.5), 99.5)
     st.markdown(
         '<div class="gauge-wrap">'
@@ -154,29 +170,44 @@ with t1:
     if yas < 21:
         st.warning("Eğitim verisinde 21 yaş altı yok; bu yaş için tahmin güvenilir değildir.")
 
-    with st.expander("Gelişmiş: hedef popülasyon temerrüt oranı (senaryo)"):
-        st.caption(
-            "Model Tayvan verisinde (%22,1 temerrüt) kalibre edilmiştir. Türkiye için gerçek bir temerrüt oranı "
-            "bilmiyorsanız varsayılan değeri değiştirmeyin. Değiştirirseniz yalnızca olasılık sabit bir kaydırmayla "
-            "uyarlanır (taban oranı düzeltmesi); özellik-temerrüt ilişkisinin aynı kaldığı varsayılır ve eşikler değişmez."
-        )
-        hedef_oran = st.number_input("Hedef popülasyon temerrüt oranı (%)", min_value=1.0, max_value=60.0,
-                                     value=round(EGITIM_TEMERRUT_ORANI * 100, 1), step=0.5)
+    st.subheader("Hedef popülasyon")
+    bddk = bddk_takip_tablosu().set_index("urun")["takip_orani_yuzde"]
+    kart_tr, ihtiyac_tr = float(bddk["kredi_karti"]), float(bddk["ihtiyac_kredisi"])
+    tayvan = round(EGITIM_TEMERRUT_ORANI * 100, 1)
+    secenekler = {
+        f"🇹🇷 Türkiye, kredi kartı (BDDK takip oranı %{kart_tr:.2f})": kart_tr,
+        f"🇹🇷 Türkiye, ihtiyaç kredisi (BDDK takip oranı %{ihtiyac_tr:.2f})": ihtiyac_tr,
+        f"Tayvan eğitim verisi (%{tayvan}, uyarlama yok)": tayvan,
+        "Özel oran": None,
+    }
+    hedef_secim = st.selectbox("Risk hangi popülasyonun temerrüt oranına göre hesaplansın?", list(secenekler))
+    hedef_oran = secenekler[hedef_secim]
+    if hedef_oran is None:
+        hedef_oran = st.number_input("Hedef popülasyon temerrüt oranı (%)", min_value=1.0, max_value=60.0, value=8.0, step=0.5)
+    st.caption(
+        "Model, davranışları (gecikme, limit kullanımı, ödeme oranı) Tayvan verisinden öğrenmiştir ve olasılıkları o verinin "
+        f"%{tayvan} temerrüt oranına göre kalibredir. Türkiye seçeneğinde olasılık, güncel BDDK takip oranına göre sabit bir "
+        "kaydırmayla uyarlanır ve **karar eşikleri de bu orana göre yeniden hesaplanır**. Özellik-temerrüt ilişkisinin "
+        "Türkiye'de de aynı olduğu varsayılır; takip oranı ile modelin 'bir sonraki ay temerrüt' tanımı birebir aynı değildir."
+    )
 
     if st.button("Riski Hesapla", type="primary"):
         girdi = kullanici_ozellikleri(kart_limiti, ort_borc, ort_odeme, gecikme_sayisi, en_uzun, son_ay, yas)
         ham_risk = float(model.predict_proba(girdi)[0, 1])
         uyarlandi = abs(hedef_oran - round(EGITIM_TEMERRUT_ORANI * 100, 1)) > 1e-9  # ekrandaki varsayılan değer değiştiyse
         risk = taban_orani_duzelt(ham_risk, EGITIM_TEMERRUT_ORANI, hedef_oran / 100) if uyarlandi else ham_risk
+        esik_onay, esik_red = esikleri_hesapla(hedef_oran / 100 if uyarlandi else None)
         st.session_state["s"] = dict(
-            girdi=girdi, risk=risk, uyarlandi=uyarlandi, hedef_oran=hedef_oran, kart_limiti=kart_limiti,
+            girdi=girdi, risk=risk, uyarlandi=uyarlandi, hedef_oran=hedef_oran, esik_onay=esik_onay, esik_red=esik_red,
+            kart_limiti=kart_limiti,
             ort_borc=ort_borc, yas=yas, aylik_gelir=aylik_gelir, istenen_tutar=istenen_tutar, vade=vade,
             mevcut_borc=mevcut_borc, gelir_belgesi=gelir_belgesi, findeks=findeks)
 
     s = st.session_state.get("s")
     if s:
         girdi, risk = s["girdi"], s["risk"]
-        karar = karar_ver(risk, ESIK_ONAY, ESIK_RED)
+        e_onay, e_red = s["esik_onay"], s["esik_red"]
+        karar = karar_ver(risk, e_onay, e_red)
         duzelt = ((lambda p: taban_orani_duzelt(p, EGITIM_TEMERRUT_ORANI, s["hedef_oran"] / 100))
                   if s["uyarlandi"] else None)
         degerler = tuple(float(x) for x in girdi.iloc[0])
@@ -184,8 +215,9 @@ with t1:
         st.divider()
         st.header("Sonuç")
         if s["uyarlandi"]:
-            st.info(f"Olasılık, hedef popülasyon temerrüt oranı %{s['hedef_oran']:.1f} varsayımıyla uyarlandı (senaryo).")
-        risk_karti(risk, karar)
+            st.info(f"Olasılık, hedef popülasyon temerrüt oranı %{s['hedef_oran']:.2f} varsayımıyla uyarlandı; "
+                    f"karar eşikleri bu orana göre hesaplandı (Onayla < %{e_onay * 100:.0f}, Reddet ≥ %{e_red * 100:.0f}).")
+        risk_karti(risk, karar, e_onay, e_red)
 
         # --- Sade açıklama
         st.subheader("Bu sonucu ne etkiledi?")
@@ -200,7 +232,7 @@ with t1:
 
         # --- Nasıl onay alırım?
         st.subheader("Nasıl daha iyi bir karar alırım?")
-        hedef = hedef_bolge_esigi(karar, ESIK_ONAY, ESIK_RED)
+        hedef = hedef_bolge_esigi(karar, e_onay, e_red)
         if hedef is None:
             st.success("Mevcut bilgilerinizle zaten **Onayla** bölgesindesiniz. Limit kullanımınızı ve ödeme alışkanlığınızı korumanız yeterli.")
         else:
@@ -231,10 +263,10 @@ with t1:
                 yeni_risk = duzelt(yeni_risk)
             c1, c2 = st.columns(2)
             c1.metric("Yeni risk", f"%{yeni_risk * 100:.1f}", f"{(yeni_risk - risk) * 100:+.1f} puan", delta_color="inverse")
-            c2.metric("Yeni karar", karar_ver(yeni_risk, ESIK_ONAY, ESIK_RED))
+            c2.metric("Yeni karar", karar_ver(yeni_risk, e_onay, e_red))
 
         with st.expander("Ne farklı olsaydı? (sabit senaryolar)"):
-            st.dataframe(analiz.senaryolar(model, girdi), hide_index=True)
+            st.dataframe(analiz.senaryolar(model, girdi, e_onay, e_red, duzelt), hide_index=True)
 
         with st.expander("🔬 Teknik detay: SHAP, LIME ve medyan referanslı etki"):
             st.caption("Pozitif değer: bu bilgi, tipik müşteriye göre riski artırıyor.")
@@ -271,7 +303,7 @@ with t2:
         st.info("Önce **Başvuru** sekmesinde bilgilerinizi girip *Riski Hesapla* düğmesine basın.")
     else:
         risk = s["risk"]
-        karar = karar_ver(risk, ESIK_ONAY, ESIK_RED)
+        karar = karar_ver(risk, s["esik_onay"], s["esik_red"])
         st.subheader("Banka ön uygunluk ve maliyet karşılaştırması")
         st.info(
             "Bankaların gerçek onay kriterleri ve risk iştahı gizlidir. Bu tablo bir onay tahmini değildir. Model riski "
@@ -396,8 +428,16 @@ with t6:
 
 # ------------------------------------------------------------------ Türkiye
 with t7:
+    st.subheader("BDDK takip oranları (güncel)")
+    bt = bddk_takip_tablosu()
+    cols = st.columns(len(bt))
+    ad = {"kredi_karti": "Kredi kartı", "ihtiyac_kredisi": "İhtiyaç kredisi", "sektor_ortalamasi": "Sektör ortalaması"}
+    for c, (_, r) in zip(cols, bt.iterrows()):
+        c.metric(ad.get(r["urun"], r["urun"]), f"%{r['takip_orani_yuzde']:.2f}", f"{r['tarih']}", delta_color="off")
+    st.caption("Kaynak: BDDK verileri, haber sitesi aktarımıyla (resmi bültenle teyit edilmeli). Kredi kartı ve ihtiyaç kredisi oranları, "
+               "Başvuru sekmesindeki Türkiye senaryosunun hedef temerrüt oranıdır ve karar eşiklerini belirler.")
     tbb = pd.read_csv(os.path.join(KOK, "data", "external", "tbb_takip.csv"))
     st.subheader("Yasal takibe giren kişi sayısı (aylık)")
     st.line_chart(tbb.set_index("donem")[["kredi_karti_takip_kisi", "bireysel_kredi_takip_kisi"]])
     st.caption("TBB Risk Merkezi verileri, haber sitesi (alomaliye.com) aktarımıyla. Yalnızca bağlam içindir; "
-               "model bu verilerle eğitilmemiştir ve tahmini değiştirmez.")
+               "model bu verilerle eğitilmemiştir. Hedef temerrüt oranı olarak yalnızca yukarıdaki BDDK takip oranları kullanılır.")

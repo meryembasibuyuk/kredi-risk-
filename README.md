@@ -98,7 +98,8 @@ Sistem, Streamlit ile geliştirilmiş bir web arayüzü sunar (`streamlit run ap
 - "Model hakkında" sekmesi: metrikler, global SHAP, kalibrasyon eğrisi
 - Banka ön uygunluk ve maliyet karşılaştırması (onay tahmini değildir)
 - Toplu tahmin (CSV), maliyet analizi, adalet analizi, Türkiye bağlam görünümü
-- İsteğe bağlı: hedef popülasyon temerrüt oranı senaryosu (taban oranı düzeltmesi)
+- **Türkiye modu (varsayılan):** olasılık ve karar eşikleri güncel BDDK takip oranına (kredi kartı %5,70, ihtiyaç kredisi %6,75) göre uyarlanır;
+  Tayvan oranı ve özel oran seçenekleri de vardır (`docs/model_notlari.md`, "Türkiye uyarlaması")
 
 ## Kullanılan Teknolojiler
 
@@ -129,7 +130,8 @@ Sistem, Streamlit ile geliştirilmiş bir web arayüzü sunar (`streamlit run ap
 
 ## Veri Seti
 
-UCI Default of Credit Card Clients (Yeh, 2009; Tayvan, 2005; CC BY 4.0). Dosya `data/raw/UCI_Credit_Card.csv` olarak repoda bulunur. Türkiye verisi yalnızca bağlam ve banka kuralları için kullanılır.
+UCI Default of Credit Card Clients (Yeh, 2009; Tayvan, 2005; CC BY 4.0). Dosya `data/raw/UCI_Credit_Card.csv` olarak repoda bulunur. Türkiye'de birey bazlı açık bir temerrüt veri seti bulunmadığı için davranışsal ilişki UCI'dan öğrenilir; Türkiye'ye ait güncel veriler
+(BDDK takip oranları, TBB Risk Merkezi, banka şartları ve faizleri, BDDK vade kuralları) temerrüt düzeyini, karar eşiklerini ve banka modülünü belirler.
 
 Test sonuçları (6.000 kişi, bir kez değerlendirildi): ROC-AUC 0.7642, PR-AUC 0.5448, KS 0.4083, Gini 0.5283, Brier 0.1372.
 

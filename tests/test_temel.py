@@ -5,7 +5,8 @@ import unittest
 import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
-from decision_support import (EGITIM_TEMERRUT_ORANI, karar_detayi_olustur, karar_ver,  # noqa: E402
+import numpy as np  # noqa: E402
+from decision_support import (EGITIM_TEMERRUT_ORANI, bddk_takip_orani, hedef_orana_gore_esik, karar_detayi_olustur, karar_ver,  # noqa: E402
                               taban_orani_duzelt)
 from features import kullanici_ozellikleri  # noqa: E402
 from xai import etken_ozeti  # noqa: E402
@@ -61,6 +62,24 @@ class TemelTest(unittest.TestCase):
         ozet = etken_ozeti(seri, top_n=2)
         self.assertEqual(ozet["riski_artiran"], ["gecikme (+0.180)", "limit_kullanim_orani (+0.090)"])
         self.assertEqual(ozet["riski_azaltan"], ["odeme_orani (-0.120)", "yas (-0.040)"])
+
+    def test_bddk_takip_orani_okunur(self):
+        self.assertAlmostEqual(bddk_takip_orani("kredi_karti"), 0.057)
+        self.assertGreater(bddk_takip_orani("ihtiyac_kredisi"), bddk_takip_orani("sektor_ortalamasi"))
+        with self.assertRaises(KeyError):
+            bddk_takip_orani("olmayan_urun")
+
+    def test_hedef_orana_gore_esik(self):
+        rng = np.random.default_rng(0)
+        p = rng.beta(1.2, 4, 20000)          # kaynak popülasyonda kalibre sayılan olasılıklar
+        y = (rng.random(20000) < p).astype(int)
+        kaynak = float(y.mean())
+        # hedef = kaynak -> ağırlık ve kaydırma yok
+        self.assertEqual(hedef_orana_gore_esik(y, p, None, kaynak), hedef_orana_gore_esik(y, p, kaynak, kaynak))
+        e = hedef_orana_gore_esik(y, p, 0.05, kaynak)
+        self.assertTrue(0.0 < e < 0.5)
+        # maliyet oranı 5:1 ise kalibre olasılıkta teorik eşik 1/6'ya yakın olmalı
+        self.assertAlmostEqual(hedef_orana_gore_esik(y, p, None, kaynak), 1 / 6, delta=0.03)
 
 
 if __name__ == "__main__":

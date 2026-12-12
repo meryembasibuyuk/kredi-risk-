@@ -32,10 +32,19 @@ class UygulamaTest(unittest.TestCase):
         at = AppTest.from_file(APP, default_timeout=180).run()
         self.assertEqual(len(at.exception), 0, [e.message for e in at.exception])
         at.selectbox[0].select("Ozel sektor calisani").run()
+        at.selectbox[1].select_index(2).run()  # Tayvan eğitim verisi oranı (uyarlama yok)
         at.button[0].click().run()
         self.assertEqual(len(at.exception), 0, [e.message for e in at.exception])
         self.assertIn('class="yol"', _tum_metin(at))
         self.assertTrue(len(at.download_button) > 0)
+
+    def test_varsayilan_turkiye_hedef_orani_ve_esik(self):
+        at = AppTest.from_file(APP, default_timeout=180).run()
+        self.assertIn("BDDK takip oranı", at.selectbox[1].options[0])
+        at.button[0].click().run()
+        self.assertEqual(len(at.exception), 0, [e.message for e in at.exception])
+        metin = _tum_metin(at)
+        self.assertIn("karar eşikleri bu orana göre hesaplandı", metin)
 
 
 if __name__ == "__main__":

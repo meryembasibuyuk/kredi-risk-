@@ -42,6 +42,23 @@ Para birimine bağımsızlığın bedeli yaklaşık 0.01 ROC-AUC'dir.
   AUC farklarını içerir: Lojistik Regresyon ağaç modellerinden anlamlı biçimde düşüktür (≈ -0.017), Random Forest ile XGBoost arasındaki
   fark ise 0'dan ayırt edilemez. Bu yüzden model seçimi yalnızca AUC'ye değil, kalibrasyon ve yorumlanabilirliğe de dayanır.
 
+## Türkiye uyarlaması
+
+Model Tayvan'daki %22,1'lik temerrüt oranına göre kalibredir; Türkiye'de güncel BDDK takip oranı kredi kartında %5,70,
+ihtiyaç kredisinde %6,75'tir (2 Ekim 2026). Uygulamada varsayılan mod Türkiye'dir:
+
+1. **Olasılık uyarlaması:** logit kaydırması (`decision_support.taban_orani_duzelt`).
+2. **Eşiğin yeniden seçimi:** aynı olasılık kaydırması ve önem ağırlıkları (temerrüt: hedef/kaynak, temerrütsüz: (1-hedef)/(1-kaynak))
+   ile maliyet-optimal onay eşiği eğitim verisinin out-of-fold tahminlerinde yeniden hesaplanır
+   (`decision_support.hedef_orana_gore_esik`; Tayvan oranında ağırlık 1 olduğundan eski eşik 0.20 aynen çıkar).
+   Kredi kartı hedefi (%5,70) için eşik 0.16'dır; `model_metadata.json > turkiye` içinde kayıtlıdır.
+3. **Sonuç (test verisi, Türkiye oranına göre ağırlıklı):** Onayla %92,3 (temerrüt %3,8), Manuel İnceleme %7,4 (%27), Reddet %0,3.
+   Düşük taban oranında kalibre olasılığın %50'yi geçmesi nadirdir; bu yüzden Reddet bölgesi dardır ve ara bölge insan incelemesine gider.
+
+Varsayımlar ve sınırlar: (a) özellik-temerrüt ilişkisinin Türkiye'de de aynı olduğu, (b) BDDK takip oranının (stok oranı) modelin
+"bir sonraki ay temerrüt" tanımıyla birebir aynı olmadığı, (c) maliyet oranının (5:1) varsayım olduğu. Bu nedenle çıktı bir
+karar değil, karar destek önerisidir. Birey bazlı Türkiye verisi bulunursa ilk iş modelin bu veriyle yeniden eğitilmesi olmalıdır.
+
 ## Test sonuçları (6.000 müşteri, bir kez değerlendirildi)
 
 ROC-AUC 0.7642, PR-AUC 0.5448, KS 0.4083, Gini 0.5283, Brier 0.1372.

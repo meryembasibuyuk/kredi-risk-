@@ -27,7 +27,16 @@ bireysel kredi kararlarını doğrudan temsil etmez. Türkiye uyarlaması oransa
 | TCMB EVDS faiz istatistikleri | Ortalama kredi faizi (API anahtarı gerekir) | Yapılacak, seri kodu doğrulanmalı |
 | BDDK kararları (bddk.org.tr) | Yasal sınırlar (kart limiti / gelir vb.) | Yapılacak, resmi siteden teyit edilmeli |
 | BDDK vade kademeleri | `data/external/bddk_vade_kurallari.csv` | Eklendi (BDDK 13.02.2025 tarihli, 11152 sayılı karar; 8 Aralık 2026'da ikincil kaynaklarla karşılaştırıldı, resmi metinle teyit edilmeli) |
+| BDDK takip oranları | `data/external/bddk_takip_oranlari.csv`: kredi kartı %5,70, ihtiyaç kredisi %6,75, sektör %3,20 (2 Ekim 2026). **Türkiye senaryosunun hedef temerrüt oranı** | Eklendi (haber sitesi aktarımıyla; resmi BDDK haftalık bülteniyle teyit edilmeli) |
+| TBB Risk Merkezi negatif nitelikli raporu | `data/external/tbb_takip.csv`: yasal takibe giren kişi sayısı, 2026-07 ... 2026-10. Yalnızca bağlam | Ekim 2026'ya kadar güncellendi |
 | Banka kriterleri ve referans faiz | `data/external/banka_kriterleri.csv` | 13 banka eklendi; resmi site veya ikincil kaynak, her satırda URL ve tarih |
+
+### Neden Türkiye için birey bazlı eğitim verisi yok?
+
+Türkiye'de bireysel kredi/kart temerrüdünü birey düzeyinde içeren, kamuya açık ve lisansı belgeli bir veri seti bulunmamaktadır;
+BDDK ve TBB Risk Merkezi yalnızca toplu (agregat) istatistik yayımlar. Bu nedenle davranışsal ilişki UCI verisinden öğrenilir,
+**temerrüt düzeyi ve karar eşikleri** ise güncel BDDK takip oranına göre Türkiye'ye uyarlanır (bkz. `docs/model_notlari.md`).
+Birey bazlı Türkiye verisi (ör. bir bankadan anonimleştirilmiş veri) sağlanırsa model doğrudan o veriyle yeniden eğitilmelidir.
 
 ## 3. Sentetik / örnek veri
 

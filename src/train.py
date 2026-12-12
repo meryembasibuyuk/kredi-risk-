@@ -31,7 +31,8 @@ from sklearn.model_selection import StratifiedKFold, cross_val_predict, train_te
 
 warnings.filterwarnings("ignore")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from decision_support import META_YOLU, MODEL_YOLU, ham_veri_yolu, karar_ver  # noqa: E402
+from decision_support import (EGITIM_TEMERRUT_ORANI, META_YOLU, MODEL_YOLU, OOF_YOLU, _kaydir_dizi,  # noqa: E402
+                              bddk_takip_orani, ham_veri_yolu, hedef_orana_gore_esik, karar_ver)  # noqa: E402
 from features import OZELLIK_SIRASI, oransal_ozellikler  # noqa: E402
 
 HEDEF = "default.payment.next.month"
@@ -92,6 +93,12 @@ def main():
     kalibrasyon_yontemi, p_oof, oof_brier_karsilastirma = en_iyi_kalibrasyonu_sec(X_egitim, y_egitim, cv)
     esik_onay = maliyet_optimal_esik(y_egitim.values, p_oof, ust_sinir=ESIK_RED)
 
+    # 1b) Türkiye senaryosu: hedef oran = BDDK kredi kartı takip oranı; eşik yine yalnızca eğitim verisiyle seçilir
+    hedef_tr = bddk_takip_orani("kredi_karti")
+    esik_onay_tr = hedef_orana_gore_esik(y_egitim.values, p_oof, hedef_tr)
+    os.makedirs(os.path.dirname(OOF_YOLU), exist_ok=True)
+    np.savez_compressed(OOF_YOLU, y=y_egitim.values.astype("int8"), p=p_oof.astype("float32"))
+
     # 2) Nihai model: tum egitim verisiyle
     model = yeni_model(kalibrasyon_yontemi).fit(X_egitim, y_egitim)
 
@@ -122,6 +129,16 @@ def main():
         for k, v in bolge.iterrows()
     }
 
+    # Türkiye senaryosu test özeti: sınıf payları hedef orana göre ağırlıklandırılır
+    p_tr = _kaydir_dizi(p_test, EGITIM_TEMERRUT_ORANI, hedef_tr)
+    w_tr = np.where(y_test.values == 1, hedef_tr / EGITIM_TEMERRUT_ORANI, (1 - hedef_tr) / (1 - EGITIM_TEMERRUT_ORANI))
+    kararlar_tr = np.array([karar_ver(p, esik_onay_tr, ESIK_RED) for p in p_tr])
+    bolgeler_tr = {}
+    for k in ("Onayla", "Manuel İnceleme", "Reddet"):
+        m = kararlar_tr == k
+        bolgeler_tr[k] = {"pay": round(float(w_tr[m].sum() / w_tr.sum()), 3),
+                          "temerrut_orani": round(float((w_tr[m] * y_test.values[m]).sum() / max(w_tr[m].sum(), 1e-9)), 3)}
+
     meta = {
         "model": f"CalibratedClassifierCV(RandomForest, {kalibrasyon_yontemi}, cv=3)",
         "kalibrasyon_yontemi": kalibrasyon_yontemi,
@@ -130,6 +147,14 @@ def main():
         "esik_onay": esik_onay,
         "esik_red": ESIK_RED,
         "maliyetler": {"yanlis_onay": YANLIS_ONAY_MALIYETI, "yanlis_ret": YANLIS_RET_MALIYETI},
+        "turkiye": {
+            "hedef_temerrut_orani": round(hedef_tr, 4),
+            "hedef_kaynagi": "BDDK kredi kartı takip oranı (data/external/bddk_takip_oranlari.csv)",
+            "esik_onay": esik_onay_tr,
+            "esik_red": ESIK_RED,
+            "yontem": "Olasılıklar logit kaydırmasıyla hedef orana uyarlanır; eşik, önem ağırlıklı maliyetle eğitim OOF verisinde seçilir",
+            "test_karar_bolgeleri_agirlikli": bolgeler_tr,
+        },
         "esik_secimi": "Egitim verisinde 5 katli capraz dogrulama (out-of-fold) olasiliklariyla",
         "test_metrikleri": metrikler,
         "test_karar_bolgeleri": bolgeler,
