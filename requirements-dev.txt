@@ -1,0 +1,13 @@
+
+pandas
+numpy
+scikit-learn==1.9.1
+xgboost
+shap
+lime
+matplotlib
+seaborn
+streamlit>=1.50
+jupyter
+joblib
+imbalanced-learn
