@@ -35,8 +35,12 @@ st.markdown("""
 .gauge .seg {height: 100%;}
 .gauge-wrap {position: relative;}
 .gauge-wrap .marker {position: absolute; top: -5px; width: 4px; height: 24px; background: currentColor; border-radius: 2px;}
-.gauge-etiket {display: flex; font-size: .75rem; opacity: .7; margin-top: .25rem;}
-.gauge-etiket span {white-space: nowrap; overflow: visible;}
+.gauge-etiket {display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .8rem; font-size: .8rem; margin-top: .4rem;}
+@media (max-width: 640px) {
+  .hero {padding: .8rem 1rem;}
+  .hero h1 {font-size: 1.25rem;}
+  .hero p {font-size: .82rem;}
+}
 .yol {padding: .8rem 1rem; border-radius: 10px; border: 1px solid rgba(128,128,128,.35); margin-bottom: .6rem;}
 .yol b {font-size: .95rem;}
 </style>
@@ -120,15 +124,15 @@ def risk_karti(risk: float, karar: str, esik_onay: float, esik_red: float):
         f'<div class="seg" style="width:{red - onay}%;background:#E0A100"></div>'
         f'<div class="seg" style="width:{100 - red}%;background:#D64545"></div></div>'
         f'<div class="marker" style="left:calc({konum}% - 2px)"></div>'
-        f'<div class="gauge-etiket"><span style="width:{onay}%">Onayla (&lt; %{onay:.0f})</span>'
-        f'<span style="width:{red - onay}%">Manuel İnceleme (%{onay:.0f}-%{red:.0f})</span>'
-        f'<span style="width:{100 - red}%;text-align:right">Reddet (≥ %{red:.0f})</span></div></div>',
+        f'<div class="gauge-etiket"><span>🟢 Onayla: %{onay:.0f} altı</span>'
+        f'<span>🟡 İnceleme: %{onay:.0f}-%{red:.0f}</span>'
+        f'<span>🔴 Reddet: %{red:.0f} ve üstü</span></div></div>',
         unsafe_allow_html=True)
 
 
-t1, t2, t3, t4, t5, t6, t7 = st.tabs(
-    ["📝 Başvuru", "🏛️ Banka karşılaştırması", "📂 Toplu tahmin", "🔍 Model hakkında",
-     "💰 Maliyet analizi", "⚖️ Adalet analizi", "🇹🇷 Türkiye görünümü"])
+t1, t2, t4, t_diger = st.tabs(["📝 Başvuru", "🏛️ Bankalar", "🔍 Model", "⚙️ Diğer"])
+with t_diger:
+    t3, t5, t6, t7 = st.tabs(["📂 Toplu tahmin", "💰 Maliyet", "⚖️ Adalet", "🇹🇷 Türkiye"])
 
 # ------------------------------------------------------------------ Başvuru
 with t1:
@@ -191,12 +195,13 @@ with t1:
         "Türkiye'de de aynı olduğu varsayılır; takip oranı ile modelin 'bir sonraki ay temerrüt' tanımı birebir aynı değildir."
     )
 
-    if st.button("Riski Hesapla", type="primary"):
+    if st.button("Riski Hesapla", type="primary", width="stretch"):
         girdi = kullanici_ozellikleri(kart_limiti, ort_borc, ort_odeme, gecikme_sayisi, en_uzun, son_ay, yas)
         ham_risk = float(model.predict_proba(girdi)[0, 1])
         uyarlandi = abs(hedef_oran - round(EGITIM_TEMERRUT_ORANI * 100, 1)) > 1e-9  # ekrandaki varsayılan değer değiştiyse
         risk = taban_orani_duzelt(ham_risk, EGITIM_TEMERRUT_ORANI, hedef_oran / 100) if uyarlandi else ham_risk
         esik_onay, esik_red = esikleri_hesapla(hedef_oran / 100 if uyarlandi else None)
+        st.toast("Sonuç hazır, aşağı kaydırın.", icon="👇")
         st.session_state["s"] = dict(
             girdi=girdi, risk=risk, ham_risk=ham_risk, uyarlandi=uyarlandi, hedef_oran=hedef_oran, esik_onay=esik_onay, esik_red=esik_red,
             kart_limiti=kart_limiti,
