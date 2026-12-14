@@ -15,6 +15,8 @@ import xai  # noqa: E402
 from decision_support import (EGITIM_TEMERRUT_ORANI, MODEL_YOLU, OOF_YOLU, bddk_takip_tablosu,  # noqa: E402
                               hedef_orana_gore_esik, karar_ver, meta_yukle, taban_orani_duzelt)
 from features import OZELLIK_SIRASI, kullanici_ozellikleri, oransal_ozellikler  # noqa: E402
+from guven import guvenli_karar  # noqa: E402
+from guven_arayuz import guven_karti, katman_yukle  # noqa: E402
 from metin import aciklama_metni  # noqa: E402
 from oneri import hedef_bolge_esigi, onay_yollari  # noqa: E402
 from rapor import pdf_raporu  # noqa: E402
@@ -243,6 +245,11 @@ with t1:
                     f"karar eşikleri bu orana göre hesaplandı (Onayla < %{e_onay * 100:.0f}, Reddet ≥ %{e_red * 100:.0f}).")
         risk_karti(risk, karar, e_onay, e_red)
 
+        guven = guven_karti(girdi, s["ham_risk"], s["hedef_oran"] / 100 if s["uyarlandi"] else None)
+        _, guven_notu = guvenli_karar(karar, guven.guven_seviyesi)
+        if guven_notu:
+            st.warning("⚠️ " + guven_notu)
+
         try:
             etki = shap_hesapla(degerler)
             kaynak = "SHAP"
@@ -436,7 +443,13 @@ with t3:
             st.error(f"Eksik sütun: {hata}")
         else:
             toplu["Karar"] = [karar_ver(p, ESIK_ONAY, ESIK_RED) for p in toplu["Risk"]]
+            guven_tablo = katman_yukle().toplu(oransal_ozellikler(toplu), toplu["Risk"].to_numpy())
+            toplu["Güven"] = guven_tablo["guven"].to_numpy()
+            toplu["Tahmin kümesi"] = guven_tablo["kume"].to_numpy()
+            toplu["Kapsam"] = guven_tablo["kapsam"].to_numpy()
             st.dataframe(toplu)
+            st.caption("Güven: modelin o satırda ne kadar emin olduğu (%90 güvenli konformal tahmin kümesi ve eğitim verisi kapsamı). "
+                       "Risk Tayvan taban oranına kalibre ham olasılıktır.")
             st.download_button("Sonuçları indir", toplu.to_csv(index=False), "sonuclar.csv")
 
 # ------------------------------------------------------------------ Model hakkında
@@ -488,6 +501,16 @@ with t4:
         st.dataframe(bolge.style.format("{:.1%}"))
         st.caption(f"Eşikler: Onayla < {ESIK_ONAY:.2f}, Reddet ≥ {ESIK_RED:.2f}. Eşik, eğitim verisinde 5 katlı çapraz doğrulamayla ve "
                    f"{meta['maliyetler']['yanlis_onay']}:{meta['maliyetler']['yanlis_ret']} maliyet varsayımıyla seçilmiştir.")
+
+    st.subheader("Model ne zaman emin değil? (güven katmanı)")
+    guven_png = os.path.join(KOK, "reports", "guven_analizi.png")
+    if os.path.exists(guven_png):
+        st.image(guven_png)
+        st.caption("Tahmin kümesi her sınıf için ayrı ayrı %90 güvenle kurulur. Sol: test verisinde kapsama hedefe oturuyor. "
+                   "Sağ: model 'net' dediğinde gerçek temerrüt oranı çok farklı, 'belirsiz' dediğinde ortada kalıyor "
+                   "(`reports/guven_analizi.md`).")
+    else:
+        st.info("Grafik yok. Üretmek için: `python src/guven_analizi.py`")
 
     st.warning("Sınırlılık: Veri 2005 Tayvan kredi kartı müşterilerine aittir. Türkiye'deki ihtiyaç kredisi için doğrulanmış bir risk tahmini değildir; "
                "ayrıntı için `docs/model_notlari.md`.")
