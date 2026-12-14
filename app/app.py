@@ -17,6 +17,12 @@ from decision_support import (EGITIM_TEMERRUT_ORANI, MODEL_YOLU, OOF_YOLU, bddk_
 from features import OZELLIK_SIRASI, kullanici_ozellikleri, oransal_ozellikler  # noqa: E402
 from metin import aciklama_metni  # noqa: E402
 from oneri import hedef_bolge_esigi, onay_yollari  # noqa: E402
+from rapor import pdf_raporu  # noqa: E402
+from senaryo import gecikmesiz_aylar  # noqa: E402
+
+ADLAR = {"limit_kullanim_orani": "Limit kullanımı", "odeme_orani": "Ödeme oranı",
+         "gecikme_sayisi": "Gecikilen ay sayısı", "en_uzun_gecikme": "En uzun gecikme",
+         "son_ay_gecikme": "Son ay gecikmesi", "AGE": "Yaş"}
 
 st.set_page_config(page_title="Kredi Riski Tahmin Sistemi", page_icon="🏦", layout="wide")
 
@@ -137,7 +143,18 @@ with t_diger:
 # ------------------------------------------------------------------ Başvuru
 with t1:
     profiller = pd.read_csv(os.path.join(KOK, "data", "external", "ornek_profiller.csv"))
-    secim = st.selectbox("Örnek profil (sentetik)", ["Kendim gireceğim", *profiller["profil"]])
+    with st.expander("❓ Nasıl kullanılır?"):
+        st.markdown("1. Örnek bir profil seçin ya da bilgilerinizi girin.\n"
+                    "2. **Riski Hesapla** düğmesine basın.\n"
+                    "3. Sonucu, nedenleri ve önerileri inceleyin; isterseniz PDF raporu indirin.")
+
+    def sifirla():
+        tur = st.session_state.get("tur", 0) + 1
+        st.session_state.clear()
+        st.session_state["tur"] = tur
+
+    tur = st.session_state.get("tur", 0)
+    secim = st.selectbox("Örnek profil (sentetik)", ["Kendim gireceğim", *profiller["profil"]], key=f"profil{tur}")
     o = None if secim == "Kendim gireceğim" else profiller[profiller["profil"] == secim].iloc[0]
 
     def v(sutun, varsayilan):
@@ -146,25 +163,25 @@ with t1:
     st.subheader("Kredi kartı bilgileriniz")
     sol, sag = st.columns(2)
     with sol:
-        kart_limiti = st.number_input("Toplam kart limiti (TL)", min_value=1000, value=v("toplam_kart_limiti_tl", 50000), step=1000, key=f"kl{secim}")
-        ort_borc = st.number_input("Son 6 ayda ortalama aylık ekstre borcu (TL)", min_value=0, value=v("kart_borcu_tl", 15000), step=500, key=f"ob{secim}")
-        ort_odeme = st.number_input("Son 6 ayda ortalama aylık ödediğiniz tutar (TL)", min_value=0, value=v("aylik_odenen_tl", 5000), step=500, key=f"oo{secim}")
-        yas = st.number_input("Yaş", min_value=18, max_value=79, value=v("yas", 30), key=f"y{secim}")
+        kart_limiti = st.number_input("Toplam kart limiti (TL)", min_value=1000, value=v("toplam_kart_limiti_tl", 50000), step=1000, key=f"kl{secim}{tur}")
+        ort_borc = st.number_input("Son 6 ayda ortalama aylık ekstre borcu (TL)", min_value=0, value=v("kart_borcu_tl", 15000), step=500, key=f"ob{secim}{tur}")
+        ort_odeme = st.number_input("Son 6 ayda ortalama aylık ödediğiniz tutar (TL)", min_value=0, value=v("aylik_odenen_tl", 5000), step=500, key=f"oo{secim}{tur}")
+        yas = st.number_input("Yaş", min_value=18, max_value=79, value=v("yas", 30), key=f"y{secim}{tur}")
     with sag:
-        gecikme_sayisi = st.slider("Son 6 ayda kaç ay ödeme gecikti?", 0, 6, v("son_6_ay_gecikme_sayisi", 0), key=f"gs{secim}")
-        en_uzun = st.slider("En uzun gecikme (ay)", 0, 8, v("en_uzun_gecikme_ay", 0), key=f"eu{secim}")
-        son_ay = st.slider("Son ayda gecikme (ay, 0 = gecikme yok)", 0, 8, 0, key=f"sa{secim}")
+        gecikme_sayisi = st.slider("Son 6 ayda kaç ay ödeme gecikti?", 0, 6, v("son_6_ay_gecikme_sayisi", 0), key=f"gs{secim}{tur}")
+        en_uzun = st.slider("En uzun gecikme (ay)", 0, 8, v("en_uzun_gecikme_ay", 0), key=f"eu{secim}{tur}")
+        son_ay = st.slider("Son ayda gecikme (ay, 0 = gecikme yok)", 0, 8, 0, key=f"sa{secim}{tur}")
 
     st.subheader("Kredi talebiniz")
     k1, k2 = st.columns(2)
     with k1:
-        aylik_gelir = st.number_input("Aylık net gelir (TL)", min_value=0, value=v("aylik_gelir_tl", 40000), step=1000, key=f"ag{secim}")
-        istenen_tutar = st.number_input("İstediğiniz kredi tutarı (TL)", min_value=1000, value=50000, step=1000)
-        vade = st.slider("İstediğiniz vade (ay)", 3, 36, 24)
+        aylik_gelir = st.number_input("Aylık net gelir (TL)", min_value=0, value=v("aylik_gelir_tl", 40000), step=1000, key=f"ag{secim}{tur}")
+        istenen_tutar = st.number_input("İstediğiniz kredi tutarı (TL)", min_value=1000, value=50000, step=1000, key=f"it{tur}")
+        vade = st.slider("İstediğiniz vade (ay)", 3, 36, 24, key=f"vd{tur}")
     with k2:
-        mevcut_borc = st.number_input("Mevcut aylık kredi/kart taksit ödemeleriniz (TL)", min_value=0, value=0, step=500)
-        gelir_belgesi = st.checkbox("Gelirimi belgeleyebilirim (bordro, vergi levhası, emekli belgesi vb.)", value=True)
-        findeks = st.number_input("Findeks kredi notunuz (bilmiyorsanız 0)", min_value=0, max_value=1900, value=v("findeks_notu", 0), step=10, key=f"fi{secim}")
+        mevcut_borc = st.number_input("Mevcut aylık kredi/kart taksit ödemeleriniz (TL)", min_value=0, value=0, step=500, key=f"mb{tur}")
+        gelir_belgesi = st.checkbox("Gelirimi belgeleyebilirim (bordro, vergi levhası, emekli belgesi vb.)", value=True, key=f"gb{tur}")
+        findeks = st.number_input("Findeks kredi notunuz (bilmiyorsanız 0)", min_value=0, max_value=1900, value=v("findeks_notu", 0), step=10, key=f"fi{secim}{tur}")
 
     en_uzun = max(en_uzun, son_ay)
     if gecikme_sayisi == 0 and en_uzun > 0:
@@ -184,7 +201,7 @@ with t1:
         f"Tayvan eğitim verisi (%{tayvan}, uyarlama yok)": tayvan,
         "Özel oran": None,
     }
-    hedef_secim = st.selectbox("Risk hangi popülasyonun temerrüt oranına göre hesaplansın?", list(secenekler))
+    hedef_secim = st.selectbox("Risk hangi popülasyonun temerrüt oranına göre hesaplansın?", list(secenekler), key=f"hedef{tur}")
     hedef_oran = secenekler[hedef_secim]
     if hedef_oran is None:
         hedef_oran = st.number_input("Hedef popülasyon temerrüt oranı (%)", min_value=1.0, max_value=60.0, value=8.0, step=0.5)
@@ -208,6 +225,8 @@ with t1:
             ort_borc=ort_borc, yas=yas, aylik_gelir=aylik_gelir, istenen_tutar=istenen_tutar, vade=vade,
             mevcut_borc=mevcut_borc, gelir_belgesi=gelir_belgesi, findeks=findeks)
 
+    st.button("↺ Formu sıfırla", on_click=sifirla)
+
     s = st.session_state.get("s")
     if s:
         girdi, risk = s["girdi"], s["risk"]
@@ -224,36 +243,65 @@ with t1:
                     f"karar eşikleri bu orana göre hesaplandı (Onayla < %{e_onay * 100:.0f}, Reddet ≥ %{e_red * 100:.0f}).")
         risk_karti(risk, karar, e_onay, e_red)
 
-        # --- Sade açıklama
-        st.subheader("Bu sonucu ne etkiledi?")
         try:
             etki = shap_hesapla(degerler)
             kaynak = "SHAP"
         except ImportError:
             etki = analiz.aciklama(model, girdi, X_test)
             kaynak = "medyan referanslı etki"
-        st.markdown(aciklama_metni(etki, girdi))
-        st.caption(f"Etkiler tipik bir müşteriye göre hesaplanır ({kaynak}); puan, risk olasılığındaki yüzde puan farkıdır.")
+        nedenler = aciklama_metni(etki, girdi, ilk=1)
+        st.subheader("Başlıca nedenler")
+        st.markdown(nedenler)
 
-        # --- Nasıl onay alırım?
-        st.subheader("Nasıl daha iyi bir karar alırım?")
+        st.subheader("Öneri")
         hedef = hedef_bolge_esigi(karar, e_onay, e_red)
+        oneriler = []
         if hedef is None:
-            st.success("Mevcut bilgilerinizle zaten **Onayla** bölgesindesiniz. Limit kullanımınızı ve ödeme alışkanlığınızı korumanız yeterli.")
+            oneriler = ["Onayla bölgesindesiniz. Limit kullanımınızı ve ödeme alışkanlığınızı koruyun."]
+            st.success(oneriler[0])
         else:
             hedef_ad, hedef_esik = hedef
             yollar = onay_yollari(model, girdi, hedef_esik, s["kart_limiti"], s["ort_borc"], duzelt)
             if yollar:
-                st.caption(f"Hedef bölge: **{hedef_ad}**. Yalnızca kısa sürede değiştirebileceğiniz iki alan "
-                           "(kart borcu ve ödeme oranı) üzerinde arama yapılır; gecikme geçmişi ve yaş sabit tutulur.")
-                for y in yollar:
-                    st.markdown(f'<div class="yol"><b>{y.ad}</b><br>{y.ozet()}</div>', unsafe_allow_html=True)
+                oneriler = [f"{y.ad}: {y.ozet()}" for y in yollar]
+                st.markdown(f'<div class="yol"><b>{yollar[0].ad}</b> (hedef: {hedef_ad})<br>{yollar[0].ozet()}</div>',
+                            unsafe_allow_html=True)
+                if len(yollar) > 1:
+                    with st.expander("Diğer yollar"):
+                        for y in yollar[1:]:
+                            st.markdown(f'<div class="yol"><b>{y.ad}</b><br>{y.ozet()}</div>', unsafe_allow_html=True)
             else:
-                st.warning(
-                    f"Yalnızca kart borcunu azaltarak ve ödeme oranını artırarak **{hedef_ad}** bölgesine geçmek mümkün görünmüyor. "
-                    "Bunun nedeni büyük olasılıkla gecikme geçmişidir; o bugün değiştirilemez, ancak gecikmesiz geçen her yeni ay "
-                    "riskinizi zamanla düşürür.")
-            st.caption("Bu öneriler modelin tahminine dayanan senaryolardır; bir bankanın onay vereceğini garanti etmez.")
+                oneriler = [f"Yalnızca borcu azaltıp ödemeyi artırarak {hedef_ad} bölgesine geçmek mümkün görünmüyor. "
+                            "Gecikmesiz ödemeye devam edin."]
+                st.warning(oneriler[0])
+            st.caption("Modele dayalı senaryodur; banka onayını garanti etmez.")
+
+        def tl(x):
+            return f"{x:,.0f}".replace(",", ".") + " TL"
+
+        basvuru = [("Toplam kart limiti", tl(s["kart_limiti"])), ("Ort. aylık ekstre borcu", tl(s["ort_borc"])),
+                   ("Aylık net gelir", tl(s["aylik_gelir"])), ("Mevcut aylık taksit", tl(s["mevcut_borc"])),
+                   ("Talep edilen tutar", tl(s["istenen_tutar"])), ("Talep edilen vade", f"{s['vade']} ay"),
+                   ("Gelir belgesi", "Var" if s["gelir_belgesi"] else "Yok"),
+                   ("Findeks notu", str(int(s["findeks"])) if s["findeks"] > 0 else "Belirtilmedi")]
+        gostergeler = [(ADLAR[c], f"%{v * 100:.0f}" if c.endswith("orani") else
+                        f"{v:.0f}" if c in ("AGE", "gecikme_sayisi") else f"{v:.0f} ay")
+                       for c, v in zip(OZELLIK_SIRASI, degerler)]
+        st.download_button(
+            "📄 PDF raporu indir",
+            pdf_raporu(risk, karar, RENK[karar][0], e_onay, e_red, aciklama_metni(etki, girdi), oneriler, basvuru, gostergeler),
+            "karar_raporu.pdf", "application/pdf", on_click="ignore", width="stretch")
+
+        with st.expander("📅 Gecikmesiz ödemeye devam edersem ne olur?"):
+            gelecek = model.predict_proba(gecikmesiz_aylar(girdi))[:, 1]
+            if duzelt:
+                gelecek = [duzelt(float(p)) for p in gelecek]
+            seri = pd.DataFrame({"Ay": range(len(gelecek)), "Risk (%)": [round(float(p) * 100, 1) for p in gelecek]})
+            st.line_chart(seri, x="Ay", y="Risk (%)")
+            st.markdown(f"Bugün **%{seri['Risk (%)'][0]}**, 3 ay sonra **%{seri['Risk (%)'][3]}**, "
+                        f"6 ay sonra **%{seri['Risk (%)'][6]}**.")
+            st.caption("Bu bir tahmin değil, senaryodur: her ay gecikmesiz ödediğiniz, borç ve ödeme oranınızın "
+                       "aynı kaldığı ve eski gecikmelerin en son silindiği varsayılır.")
 
         # --- Kendin dene
         with st.expander("🎚️ Kendin dene: borç ve ödeme değişirse risk nasıl değişir?"):
@@ -288,7 +336,7 @@ with t1:
 
         with st.expander("🔬 Teknik detay: SHAP, LIME ve medyan referanslı etki"):
             st.caption("Pozitif değer: bu bilgi, tipik müşteriye göre riski artırıyor.")
-            ozet_etken = xai.etken_ozeti(etki)
+            ozet_etken = xai.etken_ozeti(etki.rename(index=ADLAR))
             st.markdown("**Başlıca etkenler (açıklama yöntemine göre, olasılık katkısı):** riski artıran → "
                         + (", ".join(ozet_etken["riski_artiran"]) or "yok")
                         + "; riski azaltan → " + (", ".join(ozet_etken["riski_azaltan"]) or "yok"))
@@ -296,23 +344,23 @@ with t1:
             with g1:
                 st.markdown("**SHAP**")
                 try:
-                    st.bar_chart(shap_hesapla(degerler))
+                    st.bar_chart(shap_hesapla(degerler).rename(index=ADLAR), horizontal=True)
                 except ImportError:
                     st.info("SHAP için: pip install shap")
             with g2:
                 st.markdown("**LIME**")
                 try:
-                    st.bar_chart(lime_hesapla(degerler))
+                    lime = lime_hesapla(degerler)
+                    for kod, ad in ADLAR.items():
+                        lime = lime.rename(index=lambda x: x.replace(kod, ad))
+                    st.bar_chart(lime, horizontal=True)
                 except ImportError:
                     st.info("LIME için: pip install lime")
             with g3:
                 st.markdown("**Medyan referanslı etki**")
-                st.bar_chart(analiz.aciklama(model, girdi, X_test))
+                st.bar_chart(analiz.aciklama(model, girdi, X_test).rename(index=ADLAR), horizontal=True)
             st.markdown("**Modele giren özellikler**")
-            st.dataframe(girdi, hide_index=True)
-
-        rapor = (f"Risk: %{risk * 100:.1f}\nKarar: {karar}\n\n{aciklama_metni(etki, girdi).replace('**', '')}\n")
-        st.download_button("Karar raporunu indir", rapor, "karar_raporu.txt", on_click="ignore")
+            st.dataframe(girdi.rename(columns=ADLAR), hide_index=True)
 
 # ------------------------------------------------------------------ Banka
 with t2:
