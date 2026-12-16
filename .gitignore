@@ -253,3 +253,5 @@ Thumbs.db
 # Oransal ozelliklerle egitilen guncel model (src/train.py) uygulamada kullanilir
 !models/kredi_risk_modeli_oransal.pkl
 !models/model_metadata.json
+
+data/raw/GiveMeSomeCredit/
