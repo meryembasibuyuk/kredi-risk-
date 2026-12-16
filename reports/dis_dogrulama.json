@@ -43,7 +43,7 @@
         0.8398,
         0.8576
       ],
-      "pr_auc": 0.3773,
+      "pr_auc": 0.3772,
       "ks": 0.5412,
       "brier": 0.0495,
       "ece": 0.0044
@@ -73,12 +73,12 @@
         0.7106,
         0.7254
       ],
-      "pr_auc": 0.4608,
+      "pr_auc": 0.4607,
       "ks": 0.3804,
       "brier": 0.1588,
       "ece": 0.1074,
       "brier_taban_duzeltmeli": 0.1561,
-      "ece_taban_duzeltmeli": 0.0881
+      "ece_taban_duzeltmeli": 0.0883
     }
   },
   "shap": {

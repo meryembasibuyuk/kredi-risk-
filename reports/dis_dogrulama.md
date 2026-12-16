@@ -28,14 +28,14 @@ GMSC temizliği: gecikme sütunlarındaki 96/98 yer tutucu kodları nedeniyle 26
 | Senaryo | Eğitim | Değerlendirme | n | Temerrüt | ROC-AUC [%95 GA] | PR-AUC | KS | Brier / ECE | Taban oranı düzeltmeli Brier / ECE |
 |---|---|---|---|---|---|---|---|---|---|
 | İç | UCI | UCI test | 6000 | 22.1% | 0.7529 [0.7361, 0.7684] | 0.5057 | 0.3984 | 0.1433 / 0.0180 | - |
-| İç | GMSC | GMSC test | 29946 | 6.6% | 0.8496 [0.8398, 0.8576] | 0.3773 | 0.5412 | 0.0495 / 0.0044 | - |
+| İç | GMSC | GMSC test | 29946 | 6.6% | 0.8496 [0.8398, 0.8576] | 0.3772 | 0.5412 | 0.0495 / 0.0044 | - |
 
 ## 3. Aktarım: bir veri setinde eğitip diğerinde değerlendirme
 
 | Senaryo | Eğitim | Değerlendirme | n | Temerrüt | ROC-AUC [%95 GA] | PR-AUC | KS | Brier / ECE | Taban oranı düzeltmeli Brier / ECE |
 |---|---|---|---|---|---|---|---|---|---|
 | Aktarım | UCI | GMSC (tümü) | 149730 | 6.6% | 0.7860 [0.7807, 0.7911] | 0.3155 | 0.4534 | 0.0645 / 0.1035 | 0.0539 / 0.0196 |
-| Aktarım | GMSC | UCI (tümü) | 30000 | 22.1% | 0.7178 [0.7106, 0.7254] | 0.4608 | 0.3804 | 0.1588 / 0.1074 | 0.1561 / 0.0881 |
+| Aktarım | GMSC | UCI (tümü) | 30000 | 22.1% | 0.7178 [0.7106, 0.7254] | 0.4607 | 0.3804 | 0.1588 / 0.1074 | 0.1561 / 0.0883 |
 
 ROC-AUC kaybı (aktarım - iç): UCI→GMSC -0.0636, GMSC→UCI -0.0351.
 
