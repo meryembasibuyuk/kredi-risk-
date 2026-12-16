@@ -54,7 +54,7 @@ st.markdown("""
 </style>
 <div class="hero">
   <h1>🏦 Açıklanabilir Yapay Zekâ Tabanlı Kredi Riski Tahmini</h1>
-  <p>Akademik karar destek prototipi. Model, Tayvan kredi kartı verisiyle (UCI, 2005) eğitilmiştir; gerçek bir kredi başvurusu kararı değildir.</p>
+  <p>Akademik karar destek prototipi. Model, Tayvan kredi kartı verisiyle (UCI, 2005) eğitilmiştir ve güncel BDDK takip oranına göre Türkiye'ye uyarlanır; gerçek bir kredi başvurusu kararı değildir.</p>
 </div>
 """, unsafe_allow_html=True)
 

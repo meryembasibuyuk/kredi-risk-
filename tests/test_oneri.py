@@ -5,7 +5,7 @@ import unittest
 import joblib
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
-from decision_support import MODEL_YOLU, karar_ver, meta_yukle  # noqa: E402
+from decision_support import MODEL_YOLU, meta_yukle  # noqa: E402
 from features import kullanici_ozellikleri  # noqa: E402
 from metin import aciklama_metni  # noqa: E402
 from oneri import hedef_bolge_esigi, onay_yollari  # noqa: E402

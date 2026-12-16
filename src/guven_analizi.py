@@ -50,7 +50,6 @@ def main():
     oof = np.load(os.path.join(KOK, "models", "oof_olasiliklari.npz"))
     p_oof, y_oof = oof["p"].astype(float), oof["y"].astype(int)
     n_test = len(y_t)
-    satirlar = []
 
     # ------------------------------------------------------------ 1) kapsama doğrulaması
     kapsama = []
@@ -169,7 +168,7 @@ def main():
         d = dogru.get(ad)
         a(f"| {ad} | {_yuzde(r['pay'])} | {_yuzde(r['temerrut'])} | {_yuzde(d) if d is not None else 'tek tahmin yok'} |")
     a("")
-    a(f"Kapsam kontrolü (test): " + ", ".join(f"{k} {_yuzde(v)}" for k, v in kapsam_ozet.items()) + ".\n")
+    a("Kapsam kontrolü (test): " + ", ".join(f"{k} {_yuzde(v)}" for k, v in kapsam_ozet.items()) + ".\n")
     a(f"**Onayla** kararı verilen müşteriler içinde, küme de net `{{0}}` olanların temerrüt oranı "
       f"{_yuzde(onay_net['y'].mean())} ({len(onay_net)} kişi); küme belirsiz olanların oranı "
       f"{_yuzde(onay_belirsiz['y'].mean())} ({len(onay_belirsiz)} kişi). "

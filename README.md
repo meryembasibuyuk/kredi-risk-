@@ -10,6 +10,16 @@ Tahmin edilen risk olasılıkları, belirlenen risk eşikleri ve maliyet analizi
 
 Projenin temel amacı, kredi risk değerlendirme süreçlerinde tahmin başarısının yanı sıra şeffaflık, yorumlanabilirlik ve güvenilirliği de sağlamaktır.
 
+## Canlı Demo
+
+Uygulamayı kurulum yapmadan tarayıcıda veya telefonda deneyebilirsin: **https://kredi-risk-xai.streamlit.app/**
+(uygulama bir süre kullanılmazsa uyur, "Yes, get this app back up!" düğmesiyle açılır, yaklaşık 30 saniye sürer).
+
+<p align="center"><img src="reports/poster/qr_kart.png" alt="Canlı demo ve GitHub QR kodları" width="520"></p>
+
+Poster için baskı kalitesinde QR kodları `reports/poster/` altındadır; adres değişirse `python src/qr_uret.py --demo <yeni adres>` ile yeniden üretilir.
+Sunum akışı ve olası sorular: `docs/sunum_notlari.md`.
+
 ## Projenin Amaçları
 
 - Kredi geri ödememe riskini tahmin edebilen makine öğrenmesi modelleri geliştirmek.
@@ -89,9 +99,17 @@ Model tahminlerinin anlaşılabilir ve yorumlanabilir olmasını sağlamak amac�
 - Kısıtlı (gerçekçi/uygulanabilir) karşı-olgusal arama (`src/oneri.py`): "Nasıl daha iyi bir karar alırım?" önerileri; yalnızca kart borcu ve ödeme oranı değiştirilir, gecikme geçmişi ve yaş sabit tutulur
 - Sade Türkçe açıklama cümleleri (`src/metin.py`) ve "Kendin dene" kaydırıcıları
 
+Bu yöntemlere ek olarak:
+
+- **Güven ve belirsizlik katmanı** (`src/guven.py`, `docs/guven_katmani.md`): "bu sayıya ne kadar güvenebilirsin?" sorusunu sınıf koşullu konformal tahmin kümesi, benzer müşteri aralığı ve kapsam kontrolüyle yanıtlar.
+- **Dış doğrulama** (`src/dis_dogrulama.py`, `reports/dis_dogrulama.md`): ikinci bir veri setiyle (Give Me Some Credit, ABD) iki yönlü aktarım. Veri lisans nedeniyle repoda yoktur; Kaggle'dan indirilip `data/raw/GiveMeSomeCredit/cs-training.csv` olarak konur.
+
 ### 4. Karar Destek Sistemi
 
-Model tarafından hesaplanan risk olasılıkları, belirlenen eşik değerleri (0.20 / 0.50) ve maliyet analizi doğrultusunda üç farklı karar kategorisine dönüştürülür:
+Model tarafından hesaplanan risk olasılıkları, belirlenen eşik değerleri ve maliyet analizi doğrultusunda üç farklı karar kategorisine dönüştürülür:
+
+Eşikler hedef popülasyona göre belirlenir: Tayvan ölçeğinde Onayla < 0.20, Reddet ≥ 0.50; Türkiye modunda (BDDK oranı) Onayla < 0.16, Reddet ≥ 0.50
+(`models/model_metadata.json`). Karar, ayrıca bir güven seviyesiyle birleşir: düşük güvende otomatik karar yerine Manuel İnceleme önerilir.
 
 - **Onay:** Düşük riskli başvurular.
 - **Manuel İnceleme:** Orta seviyede risk taşıyan başvurular.
@@ -137,11 +155,12 @@ Sistem, Streamlit ile geliştirilmiş bir web arayüzü sunar (`streamlit run ap
 | `app/` | Streamlit arayüzü (`app.py`) |
 | `src/` | Özellik üretimi, eğitim, XAI, karar destek, banka modülü, analizler |
 | `notebooks/` | `01` keşifsel analiz, `02` ön işleme, `03` güncel model; `eski/` ilk modelin arşivi |
-| `data/raw/` | UCI ham veri (kaynak ve lisans: `data/raw/README.md`) |
+| `data/raw/` | UCI ham veri (kaynak ve lisans: `data/raw/README.md`); `GiveMeSomeCredit/` repoda tutulmaz |
+| `assets/` | Yazı tipleri (PDF rapor ve QR kartı için) |
 | `data/external/` | Türkiye'ye özgü kamuya açık veriler (banka şartları, Findeks, BDDK vade, TBB) |
 | `models/` | Güncel model ve `model_metadata.json` (eşikler, metrikler) |
-| `reports/` | Model karşılaştırması, adalet analizi, özellik ablasyonu |
-| `docs/` | Veri kaynakları, model notları, yol haritası |
+| `reports/` | Model karşılaştırması, adalet, duyarlılık, güven ve dış doğrulama analizleri, grafikler; `poster/` altında QR kodlar |
+| `docs/` | Veri kaynakları, model notları, güven katmanı, sunum notları, yol haritası |
 | `tests/` | Birim testleri |
 
 ## Veri Seti
@@ -195,6 +214,8 @@ source venv/bin/activate
 ```bash
 pip install -r requirements.txt
 ```
+
+Model eğitimi, notebook'lar, model karşılaştırması veya QR üretimi için geliştirme paketleri: `pip install -r requirements-dev.txt`.
 
 ### 6. Uygulamayı başlatma
 
@@ -251,5 +272,7 @@ python src/adalet_analizi.py     # reports/adalet_analizi.md üretir
 python src/model_gorselleri.py   # global SHAP, kalibrasyon, ROC ve karar bölgeleri grafiklerini üretir (reports/)
 python src/duyarlilik.py         # hedef temerrüt oranı duyarlılık analizi (reports/duyarlilik_analizi.*)
 python src/model_karsilastirma.py # model karşılaştırması ve bootstrap güven aralıkları
+python src/dis_dogrulama.py      # dış doğrulama (data/raw/GiveMeSomeCredit/cs-training.csv gerekir)
+python src/qr_uret.py            # poster için QR kodlar (reports/poster/)
 python -m unittest discover -s tests
 ```

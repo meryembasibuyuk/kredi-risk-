@@ -45,7 +45,6 @@ def guven_araliklari(y, tahminler: dict, n: int = BOOTSTRAP_SAYISI, seed: int = 
     for ad, r in sonuc.items():
         ga.append(f"| {ad} | {aralik(r['roc'])} | {aralik(r['pr'])} | {aralik(r['brier'])} |")
 
-    referans = list(tahminler)[0]
     fark = ["| Karşılaştırma (A - B) | ROC-AUC farkı [%95 GA] | Fark 0'dan ayırt edilebilir mi? |", "|---|---|---|"]
     adlar = list(tahminler)
     for a in adlar:

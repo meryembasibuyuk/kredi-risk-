@@ -11,3 +11,5 @@ streamlit>=1.50
 jupyter
 joblib
 imbalanced-learn
+qrcode
+pillow
