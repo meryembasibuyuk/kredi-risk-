@@ -174,6 +174,35 @@ def aktarim_degerlendir(model, kaynak_oran: float, X_hedef, y_hedef, boot: int) 
     return ham
 
 
+YAS_BANTLARI = [(18, 25), (26, 35), (36, 45), (46, 55), (56, 65), (66, 200)]
+BERABERLIK_PUAN = 2.0  # önem payları bu puandan az farklıysa sıralama güvenilir sayılmaz
+
+
+def yas_bandi_tablosu(X: pd.DataFrame, y) -> list[dict]:
+    """Yaş bandına göre ham temerrüt oranı (diğer özellikleri kontrol etmez; yalnızca betimleyicidir)."""
+    y = np.asarray(y)
+    satirlar = []
+    for alt, ust in YAS_BANTLARI:
+        m = ((X["AGE"] >= alt) & (X["AGE"] <= ust)).to_numpy()
+        satirlar.append({
+            "bant": f"{alt}-{ust}" if ust < 200 else f"{alt}+",
+            "n": int(m.sum()),
+            "temerrut_orani": round(float(y[m].mean()), 4) if m.sum() else None,
+        })
+    return satirlar
+
+
+def esit_ciftler(pay: dict, tol: float = BERABERLIK_PUAN) -> list[list[str]]:
+    """Önem payı birbirine tol puandan yakın özellik çiftleri (sıralamaları ayırt edilemez)."""
+    s = pd.Series(pay)[ORTAK].sort_values(ascending=False)
+    cift = []
+    for i in range(len(s)):
+        for j in range(i + 1, len(s)):
+            if s.iloc[i] - s.iloc[j] < tol:
+                cift.append([s.index[i], s.index[j]])
+    return cift
+
+
 # --------------------------------------------------------------------------------------
 # SHAP tutarlılığı
 # --------------------------------------------------------------------------------------
@@ -206,10 +235,17 @@ def shap_tutarliligi(uci: dict, gmsc: dict) -> dict:
     for c in ORTAK:
         u, g = uci["yon_spearman"][c], gmsc["yon_spearman"][c]
         yon_uyumu[c] = None if (u is None or g is None) else bool(np.sign(u) == np.sign(g))
+    cu, cg = esit_ciftler(uci["pay_yuzde"]), esit_ciftler(gmsc["pay_yuzde"])
     return {
         "kendall_tau": None if np.isnan(tau) else round(float(tau), 3),
         "spearman_rho": None if np.isnan(rho) else round(float(rho), 3),
         "ayni_en_onemli_ozellik": bool(a.idxmax() == b.idxmax()),
+        "ayni_en_az_onemli_ozellik": bool(a.idxmin() == b.idxmin()),
+        "en_az_onemli_uci": str(a.idxmin()),
+        "en_az_onemli_gmsc": str(b.idxmin()),
+        "esit_ciftler_uci": cu,
+        "esit_ciftler_gmsc": cg,
+        "siralama_guvenilir": not (cu or cg),
         "yon_uyumu": yon_uyumu,
     }
 
@@ -239,6 +275,43 @@ def _satir(ad, egitim, degerlendirme, m, duzeltmeli=False):
     dz = f"{m['brier_taban_duzeltmeli']:.4f} / {m['ece_taban_duzeltmeli']:.4f}" if duzeltmeli else "-"
     return (f"| {ad} | {egitim} | {degerlendirme} | {m['n']} | {m['temerrut_orani'] * 100:.1f}% | {ga} | "
             f"{m['pr_auc']:.4f} | {m['ks']:.4f} | {m['brier']:.4f} / {m['ece']:.4f} | {dz} |")
+
+
+def _beraberlik_notu(uyum: dict) -> list[str]:
+    """Önem payları birbirine çok yakın özellikler varsa sıralama uyumunun yanıltıcı olabileceğini söyler."""
+    if uyum["siralama_guvenilir"]:
+        return []
+    parcalar = []
+    for ad, cift in (("UCI", uyum["esit_ciftler_uci"]), ("GMSC", uyum["esit_ciftler_gmsc"])):
+        if cift:
+            metin = "; ".join(f"{ADLAR[a]} ≈ {ADLAR[b]}" for a, b in cift)
+            parcalar.append(f"{ad}: {metin}")
+    return [
+        f"**Uyarı:** Aşağıdaki özelliklerin önem payları {BERABERLIK_PUAN:g} puandan az farklıdır, bu yüzden aralarındaki "
+        "sıra anlamlı değildir ve yukarıdaki sıralama korelasyonları iyimser olabilir. " + " | ".join(parcalar) + ". "
+        "Daha güvenilir ifade: hangi özelliklerin hangi grupta (yüksek/düşük önem) yer aldığı.",
+        "",
+    ]
+
+
+def _yas_tablosu(sonuc: dict) -> list[str]:
+    u, g = sonuc["yas_bantlari"]["uci"], sonuc["yas_bantlari"]["gmsc"]
+    satirlar = [
+        "## 4b. Yaş etkisi: ham temerrüt oranı",
+        "",
+        "| Yaş bandı | UCI n | UCI temerrüt | GMSC n | GMSC temerrüt |",
+        "|---|---|---|---|---|",
+    ]
+    for a, b in zip(u, g):
+        fmt = lambda v: "-" if v is None else f"{v * 100:.1f}%"
+        satirlar.append(f"| {a['bant']} | {a['n']} | {fmt(a['temerrut_orani'])} | {b['n']} | {fmt(b['temerrut_orani'])} |")
+    satirlar += [
+        "",
+        "Bu oranlar diğer özellikleri (gecikme, limit kullanımı) kontrol etmez; yalnızca SHAP'taki yaş yönünün ham veride "
+        "görünüp görünmediğini kontrol etmek içindir. Küçük n'li bantlardaki oranlar dalgalı olabilir.",
+        "",
+    ]
+    return satirlar
 
 
 def rapor_yaz(sonuc: dict, yol: str) -> None:
@@ -310,11 +383,15 @@ def rapor_yaz(sonuc: dict, yol: str) -> None:
     satirlar += [
         "",
         f"Sıralama uyumu: Kendall τ = {uyum['kendall_tau']}, Spearman ρ = {uyum['spearman_rho']}; "
-        f"en önemli özellik {'aynı' if uyum['ayni_en_onemli_ozellik'] else 'farklı'}. "
+        f"en önemli özellik {'aynı' if uyum['ayni_en_onemli_ozellik'] else 'farklı'}, "
+        f"en az önemli özellik {'aynı' if uyum['ayni_en_az_onemli_ozellik'] else 'farklı'} "
+        f"(UCI: {ADLAR[uyum['en_az_onemli_uci']]}, GMSC: {ADLAR[uyum['en_az_onemli_gmsc']]}). "
         "Yalnızca 4 özellik karşılaştırıldığı için bu korelasyonlar kaba bir göstergedir (olası değerler çok az).",
         "",
+        *_beraberlik_notu(uyum),
         "Yön sütunu, özellik değeri arttıkça SHAP katkısının artıp artmadığını gösterir (+ ise değer arttıkça risk artar).",
         "",
+        *_yas_tablosu(sonuc),
         "## 5. Sınırlılıklar",
         "",
         "- İki veri seti farklı ülke, dönem, ürün ve hedef tanımına sahiptir; aktarım kaybı bu farkların bileşimidir, tek bir nedene bağlanamaz.",
@@ -379,6 +456,7 @@ def main() -> None:
         "aktarim": aktarim,
         "shap": {"uci": shap_u, "gmsc": shap_g},
         "shap_tutarliligi": shap_tutarliligi(shap_u, shap_g),
+        "yas_bantlari": {"uci": yas_bandi_tablosu(X_u, y_u), "gmsc": yas_bandi_tablosu(X_g, y_g)},
     }
 
     os.makedirs(RAPOR, exist_ok=True)

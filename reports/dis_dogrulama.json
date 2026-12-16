@@ -46,7 +46,7 @@
       "pr_auc": 0.3772,
       "ks": 0.5412,
       "brier": 0.0495,
-      "ece": 0.0044
+      "ece": 0.0045
     }
   },
   "aktarim": {
@@ -58,12 +58,12 @@
         0.7807,
         0.7911
       ],
-      "pr_auc": 0.3155,
+      "pr_auc": 0.3154,
       "ks": 0.4534,
       "brier": 0.0645,
       "ece": 0.1035,
       "brier_taban_duzeltmeli": 0.0539,
-      "ece_taban_duzeltmeli": 0.0196
+      "ece_taban_duzeltmeli": 0.0195
     },
     "gmsc_to_uci": {
       "n": 30000,
@@ -74,11 +74,11 @@
         0.7254
       ],
       "pr_auc": 0.4607,
-      "ks": 0.3804,
+      "ks": 0.3805,
       "brier": 0.1588,
       "ece": 0.1074,
       "brier_taban_duzeltmeli": 0.1561,
-      "ece_taban_duzeltmeli": 0.0883
+      "ece_taban_duzeltmeli": 0.0881
     }
   },
   "shap": {
@@ -127,11 +127,96 @@
     "kendall_tau": 1.0,
     "spearman_rho": 1.0,
     "ayni_en_onemli_ozellik": true,
+    "ayni_en_az_onemli_ozellik": true,
+    "en_az_onemli_uci": "AGE",
+    "en_az_onemli_gmsc": "AGE",
+    "esit_ciftler_uci": [],
+    "esit_ciftler_gmsc": [
+      [
+        "en_uzun_gecikme",
+        "gecikme_sayisi"
+      ],
+      [
+        "en_uzun_gecikme",
+        "limit_kullanim_orani"
+      ],
+      [
+        "gecikme_sayisi",
+        "limit_kullanim_orani"
+      ]
+    ],
+    "siralama_guvenilir": false,
     "yon_uyumu": {
       "limit_kullanim_orani": true,
       "gecikme_sayisi": true,
       "en_uzun_gecikme": true,
       "AGE": false
     }
+  },
+  "yas_bantlari": {
+    "uci": [
+      {
+        "bant": "18-25",
+        "n": 3871,
+        "temerrut_orani": 0.2666
+      },
+      {
+        "bant": "26-35",
+        "n": 12938,
+        "temerrut_orani": 0.1983
+      },
+      {
+        "bant": "36-45",
+        "n": 8522,
+        "temerrut_orani": 0.2184
+      },
+      {
+        "bant": "46-55",
+        "n": 3825,
+        "temerrut_orani": 0.2494
+      },
+      {
+        "bant": "56-65",
+        "n": 758,
+        "temerrut_orani": 0.2652
+      },
+      {
+        "bant": "66+",
+        "n": 86,
+        "temerrut_orani": 0.2674
+      }
+    ],
+    "gmsc": [
+      {
+        "bant": "18-25",
+        "n": 2931,
+        "temerrut_orani": 0.1027
+      },
+      {
+        "bant": "26-35",
+        "n": 18378,
+        "temerrut_orani": 0.1092
+      },
+      {
+        "bant": "36-45",
+        "n": 29785,
+        "temerrut_orani": 0.0875
+      },
+      {
+        "bant": "46-55",
+        "n": 36655,
+        "temerrut_orani": 0.0754
+      },
+      {
+        "bant": "56-65",
+        "n": 33386,
+        "temerrut_orani": 0.0454
+      },
+      {
+        "bant": "66+",
+        "n": 28595,
+        "temerrut_orani": 0.024
+      }
+    ]
   }
 }
