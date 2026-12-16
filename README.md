@@ -223,7 +223,7 @@ streamlit run app/app.py
 - [x] Model karşılaştırmasında bootstrap güven aralıkları (`reports/model_karsilastirma.md`)
 - [x] Türkiye uyarlaması: BDDK takip oranına göre olasılık ve eşik (`docs/model_notlari.md`)
 - [x] Hedef oran duyarlılık analizi (`reports/duyarlilik_analizi.md`)
-- [ ] Dış doğrulama (ikinci veri seti; Türkiye'de birey bazlı açık veri bulunmuyor)
+- [x] Dış doğrulama: Give Me Some Credit (ABD, 2011) ile çapraz değerlendirme (`reports/dis_dogrulama.md`). Türkiye'de birey bazlı açık veri bulunmuyor
 - [x] Notebook'lar güncel modele göre düzenlendi ve çıktılarıyla kaydedildi
 - [ ] Final raporu ve sunumun hazırlanması
 
