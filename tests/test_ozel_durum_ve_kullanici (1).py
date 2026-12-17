@@ -1,0 +1,104 @@
+"""Özel durum kuralları, kullanıcı girişi ve uygulama akışı testleri."""
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+import kullanici  # noqa: E402
+import ozel_durumlar as od  # noqa: E402
+
+try:
+    from streamlit.testing.v1 import AppTest
+except ImportError:
+    AppTest = None
+
+APP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "app.py")
+
+
+def _bul(karar="Reddet", **kw):
+    ana = dict(karar=karar, gecikme_sayisi=1, en_uzun_gecikme=1, odeme_orani=0.95, limit_kullanim_orani=0.3,
+               kart_limiti=50000, gecikmis_borc_tl=150)
+    ana.update(kw)
+    return od.durumlari_bul(**ana)
+
+
+class OzelDurumTest(unittest.TestCase):
+    def test_unutulan_kucuk_borc_reddi_manuele_ceker(self):
+        r = _bul("Reddet")
+        self.assertEqual(r.nihai_karar, "Manuel İnceleme")
+        self.assertTrue(r.degisti)
+        self.assertEqual(r.durumlar[0].kod, "unutulan_kucuk_borc")
+
+    def test_buyuk_borc_veya_tekrarlayan_gecikme_kurali_tetiklemez(self):
+        self.assertEqual(_bul("Reddet", gecikmis_borc_tl=20000).nihai_karar, "Reddet")
+        self.assertEqual(_bul("Reddet", gecikme_sayisi=4).nihai_karar, "Reddet")
+        self.assertEqual(_bul("Reddet", en_uzun_gecikme=3).durumlar[0].kod, "agir_gecikme")
+        self.assertEqual(_bul("Reddet", odeme_orani=0.2).nihai_karar, "Reddet")
+        self.assertEqual(_bul("Reddet", gecikmis_borc_tl=0).durumlar, [])
+
+    def test_en_fazla_bir_kademe_yumusatir(self):
+        self.assertEqual(_bul("Manuel İnceleme").nihai_karar, "Onayla")
+        self.assertEqual(_bul("Onayla").nihai_karar, "Onayla")
+        self.assertEqual(_bul("Reddet").nihai_karar, "Manuel İnceleme")  # iki kademe atlamaz
+
+    def test_agir_gecikme_otomatik_onayi_engeller(self):
+        r = _bul("Onayla", gecikme_sayisi=2, en_uzun_gecikme=3, gecikmis_borc_tl=0)
+        self.assertEqual(r.nihai_karar, "Manuel İnceleme")
+
+    def test_tam_odeyen_yuksek_kullanim_sadece_not(self):
+        r = _bul("Manuel İnceleme", gecikme_sayisi=0, en_uzun_gecikme=0, gecikmis_borc_tl=0, limit_kullanim_orani=0.9, odeme_orani=1.0)
+        self.assertEqual(r.nihai_karar, "Manuel İnceleme")
+        self.assertEqual([d.kod for d in r.durumlar], ["yuksek_kullanim_tam_odeme"])
+
+
+class KullaniciTest(unittest.TestCase):
+    def setUp(self):
+        self.db = os.path.join(tempfile.mkdtemp(), "t.db")
+
+    def test_kayit_giris_ve_gecmis(self):
+        kullanici.kayit_ol("Meryem", "parola123", self.db)
+        self.assertTrue(kullanici.giris_yap("meryem", "parola123", self.db))
+        self.assertFalse(kullanici.giris_yap("meryem", "yanlis-parola", self.db))
+        self.assertFalse(kullanici.giris_yap("yok", "parola123", self.db))
+        kullanici.gecmise_ekle("meryem", 0.31, "Reddet", "Manuel İnceleme", {"ozel_durum": ["x"]}, self.db)
+        g = kullanici.gecmis("meryem", self.db)
+        self.assertEqual(len(g), 1)
+        self.assertEqual(g[0]["nihai_karar"], "Manuel İnceleme")
+        self.assertEqual(kullanici.gecmis("baskasi", self.db), [])
+
+    def test_kisitlar(self):
+        with self.assertRaises(kullanici.KullaniciHatasi):
+            kullanici.kayit_ol("ab", "parola123", self.db)
+        with self.assertRaises(kullanici.KullaniciHatasi):
+            kullanici.kayit_ol("meryem", "kisa", self.db)
+        kullanici.kayit_ol("meryem", "parola123", self.db)
+        with self.assertRaises(kullanici.KullaniciHatasi):
+            kullanici.kayit_ol("MERYEM", "parola123", self.db)
+
+    def test_parola_duz_saklanmaz(self):
+        kullanici.kayit_ol("meryem", "parola123", self.db)
+        with open(self.db, "rb") as f:
+            self.assertNotIn(b"parola123", f.read())
+
+
+@unittest.skipIf(AppTest is None, "streamlit kurulu değil")
+class AkisTest(unittest.TestCase):
+    def test_unutulan_borc_ornegi_ozel_durum_gosterir(self):
+        at = AppTest.from_file(APP, default_timeout=180).run()
+        at.button(key="ornek_unutulan").click().run()
+        at.button(key="karar_ver").click().run()
+        self.assertEqual(len(at.exception), 0, [e.message for e in at.exception])
+        metin = " ".join(m.value for m in at.markdown)
+        self.assertIn("Unutulan küçük borç", metin)
+        self.assertIn("Karar önerisi: Onayla", metin)  # Türkiye modunda model Manuel İnceleme der, kural bir kademe yumuşatır
+
+    def test_karar_ver_butonu_ve_shap_aciklamasi(self):
+        at = AppTest.from_file(APP, default_timeout=180).run()
+        self.assertEqual(at.button(key="karar_ver").label, "⚖️ Karar Ver")
+        at.button(key="karar_ver").click().run()
+        self.assertTrue(any("SHAP nedir" in e.label for e in at.expander))
+
+
+if __name__ == "__main__":
+    unittest.main()
