@@ -20,6 +20,7 @@ from features import OZELLIK_SIRASI, kullanici_ozellikleri, oransal_ozellikler  
 from guven import guvenli_karar  # noqa: E402
 from guven_arayuz import guven_karti, katman_yukle  # noqa: E402
 from metin import aciklama_metni  # noqa: E402
+from onay_plani import onay_plani  # noqa: E402
 from oneri import hedef_bolge_esigi, onay_yollari  # noqa: E402
 from rapor import pdf_raporu  # noqa: E402
 from senaryo import gecikmesiz_aylar  # noqa: E402
@@ -132,6 +133,11 @@ def giris_paneli():
     if kayitlar:
         st.dataframe(pd.DataFrame([{"Zaman (UTC)": k["zaman"][:16].replace("T", " "), "Risk (%)": round(k["risk"] * 100, 1),
                                     "Karar": k["nihai_karar"]} for k in kayitlar]), hide_index=True)
+        if len(kayitlar) > 1:
+            st.caption("Risk geçmişiniz (eskiden yeniye)")
+            st.line_chart(pd.DataFrame({"Başvuru": range(1, len(kayitlar) + 1),
+                                        "Risk (%)": [round(k["risk"] * 100, 1) for k in reversed(kayitlar)]}),
+                          x="Başvuru", y="Risk (%)")
         if st.button("Geçmişimi sil"):
             kullanici.gecmisi_sil(ad)
             st.rerun()
@@ -286,7 +292,7 @@ with t1:
         st.session_state["s"] = dict(
             girdi=girdi, risk=risk, ham_risk=ham_risk, uyarlandi=uyarlandi, hedef_oran=hedef_oran, esik_onay=esik_onay, esik_red=esik_red,
             kart_limiti=kart_limiti,
-            ort_borc=ort_borc, yas=yas, aylik_gelir=aylik_gelir, istenen_tutar=istenen_tutar, vade=vade,
+            ort_borc=ort_borc, ort_odeme=ort_odeme, yas=yas, aylik_gelir=aylik_gelir, istenen_tutar=istenen_tutar, vade=vade,
             mevcut_borc=mevcut_borc, gelir_belgesi=gelir_belgesi, findeks=findeks)
         ozel = ozel_durumlar.durumlari_bul(
             karar=karar_ver(risk, esik_onay, esik_red), gecikme_sayisi=gecikme_sayisi, en_uzun_gecikme=en_uzun,
@@ -404,6 +410,23 @@ with t1:
                         f"6 ay sonra **%{seri['Risk (%)'][6]}**.")
             st.caption("Bu bir tahmin değil, senaryodur: her ay gecikmesiz ödediğiniz, borç ve ödeme oranınızın "
                        "aynı kaldığı ve eski gecikmelerin en son silindiği varsayılır.")
+
+        with st.expander("🗓️ Kaç ayda onay bölgesine girerim?"):
+            p1, p2 = st.columns(2)
+            plan_odeme = p1.number_input("Her ay ödeyeceğiniz tutar (TL)", min_value=0, step=500,
+                                         value=int(max(s["ort_odeme"], s["ort_borc"] * 0.3)), key=f"po{hash(degerler)}")
+            plan_harcama = p2.number_input("Her ay yeni kart harcamanız (TL)", min_value=0, step=500,
+                                           value=int(s["ort_odeme"]), key=f"ph{hash(degerler)}")
+            plan, ilk_ay = onay_plani(model, girdi, s["kart_limiti"], s["ort_borc"], plan_odeme, plan_harcama, e_onay, duzelt)
+            if ilk_ay == 0:
+                st.success("Model riskiniz şu anda onay eşiğinin altında.")
+            elif ilk_ay is not None:
+                st.success(f"Bu planla yaklaşık **{ilk_ay}. ayda** model onay bölgesine giriyorsunuz.")
+            else:
+                st.warning("Bu planla 12 ay içinde onay bölgesine girilemiyor. Ödemeyi artırmayı ya da harcamayı azaltmayı deneyin.")
+            st.line_chart(plan, x="Ay", y="Risk (%)")
+            st.caption("Senaryodur, banka onayı sözü değildir: gecikme olmadığı, ödeme ve harcamanın sabit kaldığı "
+                       "varsayılır; faiz hesaba katılmaz.")
 
         # --- Kendin dene
         with st.expander("🎚️ Kendin dene: borç ve ödeme değişirse risk nasıl değişir?"):
