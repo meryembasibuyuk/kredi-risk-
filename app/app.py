@@ -537,6 +537,20 @@ with t2:
             gr2.bar_chart(uygun.set_index("Banka")["Toplam geri ödeme (TL)"])
             st.caption("Yalnızca şartları sağlanan bankalar gösterilir. Faizler referans değerdir, masraf ve sigorta dahil değildir.")
 
+        st.subheader("🧙 Kredi sihirbazı: hangi vadede en fazla ne kadar?")
+        secenek = bank_matching.kredi_secenekleri(
+            risk_olasiligi=risk, karar=karar, yas=int(s["yas"]), aylik_gelir=float(s["aylik_gelir"]),
+            mevcut_aylik_borc_odemesi=float(s["mevcut_borc"]), gelir_belgesi_var=s["gelir_belgesi"],
+            findeks_notu=int(s["findeks"]) if s["findeks"] > 0 else None)
+        if karar == "Reddet":
+            st.warning("Karar önerisi Reddet olduğu için tutar seçeneği gösterilmiyor. Başvuru sekmesindeki öneriler ve onay planına bakın.")
+        elif secenek.empty:
+            st.warning("Gelir, mevcut taksit, yaş veya belge şartları nedeniyle uygun bir seçenek bulunamadı.")
+        else:
+            st.dataframe(secenek, width="stretch", hide_index=True)
+            st.caption("Taksit/gelir sınırı ve yasal vade kuralına göre hesaplanan üst sınırdır; bankanın vereceği limit farklı olabilir. "
+                       "Faizler referans değerdir, vergi ve masraflar dahil değildir.")
+
         for r in sonuclar:
             if r.notlar:
                 with st.expander(f"{r.banka}: notlar"):

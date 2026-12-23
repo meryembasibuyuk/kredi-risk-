@@ -194,3 +194,28 @@ def degerlendir(
 
     sira = {"Yüksek": 0, "Orta": 1, "Düşük": 2, "Uygun değil": 3}
     return sorted(sonuclar, key=lambda s: (sira[s.ihtimal], s.toplam_geri_odeme_tl or 0))
+
+
+def kredi_secenekleri(vadeler=(3, 6, 12, 24, 36), **basvuru) -> pd.DataFrame:
+    """Kredi sihirbazı: her vade için şartları sağlanan bankalar içindeki en yüksek azami tutar.
+
+    `basvuru`: degerlendir() parametreleri (istenen_tutar ve vade_ay hariç). Azami tutar yalnızca
+    taksit/gelir sınırı ve yasal vade kuralına dayanır; model "Reddet" diyorsa seçenek üretilmez.
+    """
+    if basvuru["karar"] == "Reddet":
+        return pd.DataFrame()
+    satirlar = []
+    for vade in vadeler:
+        # küçük bir tutarla sorulur ki yasal vade kısıtı istenen tutardan etkilenmesin
+        sonuclar = [r for r in degerlendir(istenen_tutar=1000, vade_ay=vade, **basvuru)
+                    if r.ihtimal != "Uygun değil" and r.uygulanan_vade_ay == vade]
+        if not sonuclar:
+            continue
+        en_iyi = max(sonuclar, key=lambda r: (r.azami_tutar_tl, -r.faiz_yuzde))
+        tutar = int(en_iyi.azami_tutar_tl // 100 * 100)
+        if tutar < 1000:
+            continue
+        satirlar.append({"Vade (ay)": vade, "En fazla tutar (TL)": tutar, "Banka": en_iyi.banka,
+                         "Aylık taksit (TL)": round(taksit_hesapla(tutar, en_iyi.faiz_yuzde, vade)),
+                         "Toplam geri ödeme (TL)": round(taksit_hesapla(tutar, en_iyi.faiz_yuzde, vade) * vade)})
+    return pd.DataFrame(satirlar)
