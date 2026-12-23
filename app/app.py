@@ -99,8 +99,8 @@ df_test, X_test, p_test = test_hazirla()
 
 
 # "Unutulan küçük borç" kuralını göstermek için sentetik örnek
-ORNEK_UNUTULAN = {"toplam_kart_limiti_tl": 50000, "kart_borcu_tl": 15000, "aylik_odenen_tl": 13500, "yas": 30,
-                  "son_6_ay_gecikme_sayisi": 1, "en_uzun_gecikme_ay": 1, "son_ay_gecikme_ay": 1, "gecikmis_borc_tl": 150,
+ORNEK_UNUTULAN = {"toplam_kart_limiti_tl": 50000, "kart_borcu_tl": 25000, "aylik_odenen_tl": 20000, "yas": 30,
+                  "son_6_ay_gecikme_sayisi": 1, "en_uzun_gecikme_ay": 2, "son_ay_gecikme_ay": 2, "gecikmis_borc_tl": 150,
                   "aylik_gelir_tl": 40000, "findeks_notu": 0}
 
 

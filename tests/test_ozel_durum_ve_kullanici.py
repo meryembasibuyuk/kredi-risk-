@@ -91,6 +91,7 @@ class AkisTest(unittest.TestCase):
         self.assertEqual(len(at.exception), 0, [e.message for e in at.exception])
         metin = " ".join(m.value for m in at.markdown)
         self.assertIn("Unutulan küçük borç", metin)
+        self.assertTrue(any("**Manuel İnceleme** idi" in i.value for i in at.info))  # kural gerçekten karar değiştirmeli
         self.assertIn("Karar önerisi: Onayla", metin)  # Türkiye modunda model Manuel İnceleme der, kural bir kademe yumuşatır
 
     def test_karar_ver_butonu_ve_shap_aciklamasi(self):
