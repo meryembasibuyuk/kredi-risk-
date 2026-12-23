@@ -1,0 +1,29 @@
+import io
+import json
+import os
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+import asistan  # noqa: E402
+
+B = {"risk": 18.0, "karar": "Manuel İnceleme", "nedenler": "Gecikme riski artırıyor.", "ozel_durumlar": [], "gorevler": ["Zamanında ödeyin"]}
+
+
+class AsistanTest(unittest.TestCase):
+    def test_yerel_cevaplar(self):
+        self.assertIn("Gecikme", asistan.cevapla("Neden böyle çıktı?", B)[0])
+        self.assertIn("Zamanında", asistan.cevapla("NASIL düşürürüm", B)[0])
+        self.assertIn("SHAP", asistan.cevapla("shap nedir", B)[0])
+
+    def test_model_cevabi_ve_hata_durumunda_yedek(self):
+        yanit = io.BytesIO(json.dumps({"candidates": [{"content": {"parts": [{"text": "Merhaba"}]}}]}).encode())
+        with mock.patch("urllib.request.urlopen", return_value=yanit):
+            self.assertEqual(asistan.cevapla("selam", B, "x"), ("Merhaba", True))
+        with mock.patch("urllib.request.urlopen", side_effect=OSError):
+            self.assertFalse(asistan.cevapla("neden", B, "x")[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

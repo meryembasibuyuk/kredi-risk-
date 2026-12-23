@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.join(KOK, "src"))
 import pandas as pd  # noqa: E402
 
 import analiz  # noqa: E402
+import asistan  # noqa: E402
 import bank_matching  # noqa: E402
 import gorsel  # noqa: E402
 import koc  # noqa: E402
@@ -201,7 +202,7 @@ def risk_karti(risk: float, karar: str, esik_onay: float, esik_red: float):
         unsafe_allow_html=True)
 
 
-t1, t2, t4, t_diger = st.tabs(["📝 Başvuru", "🏛️ Bankalar", "🔍 Model", "⚙️ Diğer"])
+t1, t2, t_asistan, t4, t_diger = st.tabs(["📝 Başvuru", "🏛️ Bankalar", "🤖 Asistan", "🔍 Model", "⚙️ Diğer"])
 with t_diger:
     t3, t5, t6, t7 = st.tabs(["📂 Toplu tahmin", "💰 Maliyet", "⚖️ Adalet", "🇹🇷 Türkiye"])
 
@@ -607,6 +608,52 @@ with t2:
             "değerlerdir; aylık oldukları varsayılmıştır. Masraf, vergi ve sigorta dahil değildir. "
             "Azami tutar yalnızca taksit/gelir sınırına göre hesaplanır; bankanın vereceği limit farklı olabilir."
         )
+
+# ------------------------------------------------------------------ Asistan
+
+
+def gemini_anahtari():
+    try:
+        return st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
+    except FileNotFoundError:  # secrets dosyası yok
+        return os.environ.get("GEMINI_API_KEY")
+
+
+with t_asistan:
+    s = st.session_state.get("s")
+    st.subheader("🤖 Kredi asistanı")
+    if not s:
+        st.info("Önce **Başvuru** sekmesinde *⚖️ Karar Ver* düğmesine basın; sonra sonucunuzla ilgili soru sorabilirsiniz.")
+    else:
+        anahtar = gemini_anahtari()
+        if anahtar:
+            st.caption("Sorunuz ve sonuç özetiniz Google Gemini'ye gönderilir. Ad, kimlik ya da hesap bilgisi yazmayın. "
+                       "Cevaplar hatalı olabilir.")
+        else:
+            st.caption("Hazır cevap modu: sonucunuz hakkındaki temel soruları yanıtlar.")
+        girdi = s["girdi"]
+        duzelt = ((lambda p: taban_orani_duzelt(p, EGITIM_TEMERRUT_ORANI, s["hedef_oran"] / 100)) if s["uyarlandi"] else None)
+        kimlik = (tuple(float(x) for x in girdi.iloc[0]), round(s["risk"], 6))
+        if st.session_state.get("sohbet_kimlik") != kimlik:  # yeni sonuç, yeni sohbet
+            st.session_state["sohbet_kimlik"] = kimlik
+            st.session_state["sohbet"] = []
+        hazir = None
+        for sutun, ornek in zip(st.columns(3), ("Neden bu sonuç çıktı?", "Riskimi nasıl düşürürüm?", "SHAP nedir?")):
+            if sutun.button(ornek, width="stretch"):
+                hazir = ornek
+        soru = st.chat_input("Sonucunuzla ilgili bir soru yazın", max_chars=500) or hazir
+        if soru:
+            baglam = {"risk": round(s["risk"] * 100, 1), "karar": s["ozel"].nihai_karar,
+                      "nedenler": aciklama_metni(shap_hesapla(kimlik[0]), girdi),
+                      "ozel_durumlar": [f"{d.ad}: {d.aciklama}" for d in s["ozel"].durumlar],
+                      "gorevler": [g.baslik for g in koc.gorevler(model, girdi, s["kart_limiti"], duzelt)]}
+            hak = st.session_state.get("yz_sayisi", 0)  # herkese açık demoda kota tükenmesin
+            cevap, yz = asistan.cevapla(soru, baglam, anahtar if hak < 15 else None)
+            st.session_state["yz_sayisi"] = hak + int(yz)
+            st.session_state["sohbet"].append((soru, cevap))
+        for q, c in st.session_state["sohbet"]:
+            st.chat_message("user").write(q)
+            st.chat_message("assistant").markdown(c)
 
 # ------------------------------------------------------------------ Toplu tahmin
 with t3:
