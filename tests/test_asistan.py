@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import unittest
+import urllib.error
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
@@ -20,9 +21,12 @@ class AsistanTest(unittest.TestCase):
     def test_model_cevabi_ve_hata_durumunda_yedek(self):
         yanit = io.BytesIO(json.dumps({"candidates": [{"content": {"parts": [{"text": "Merhaba"}]}}]}).encode())
         with mock.patch("urllib.request.urlopen", return_value=yanit):
-            self.assertEqual(asistan.cevapla("selam", B, "x"), ("Merhaba", True))
+            self.assertEqual(asistan.cevapla("selam", B, "x"), ("Merhaba", True, None))
         with mock.patch("urllib.request.urlopen", side_effect=OSError):
-            self.assertFalse(asistan.cevapla("neden", B, "x")[1])
+            self.assertEqual(asistan.cevapla("neden", B, "x")[1:], (False, "OSError"))
+        red = urllib.error.HTTPError("u", 400, "Bad Request", {}, io.BytesIO(b'{"error": {"status": "INVALID_ARGUMENT"}}'))
+        with mock.patch("urllib.request.urlopen", side_effect=red):
+            self.assertEqual(asistan.cevapla("neden", B, "x")[2], "HTTP 400 INVALID_ARGUMENT")
 
 
 if __name__ == "__main__":

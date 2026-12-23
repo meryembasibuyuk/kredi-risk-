@@ -6,10 +6,11 @@ kural tabanlı yerel cevaplara düşülür. Asistan karar vermez; yalnızca hesa
 from __future__ import annotations
 
 import json
+import urllib.error
 import urllib.request
 
-MODEL = "gemini-3.8-flash"
-ADRES = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
+MODELLER = ("gemini-3.8-flash", "gemini-flash-latest")  # ilki bulunamazsa (404) ikincisi denenir
+ADRES = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
 
 TALIMAT = (
     "Sen akademik bir kredi riski prototipinin Türkçe asistanısın. Yalnızca aşağıdaki SONUÇ bilgisine ve genel "
@@ -46,23 +47,42 @@ def yerel_cevap(soru: str, baglam: dict) -> str:
     return "Bunu yanıtlayamıyorum. Sonucunuzun nedenini, ne yapabileceğinizi, veri kaynağını ya da bankaları sorabilirsiniz."
 
 
-def _gemini(soru: str, baglam: dict, anahtar: str) -> str:
+def _gemini(soru: str, baglam: dict, anahtar: str, model: str) -> str:
     govde = {"systemInstruction": {"parts": [{"text": TALIMAT + "\nSONUÇ: " + json.dumps(baglam, ensure_ascii=False)}]},
              "contents": [{"role": "user", "parts": [{"text": soru[:500]}]}]}
-    istek = urllib.request.Request(ADRES, data=json.dumps(govde).encode("utf-8"),
+    istek = urllib.request.Request(ADRES.format(model), data=json.dumps(govde).encode("utf-8"),
                                    headers={"Content-Type": "application/json", "x-goog-api-key": anahtar})
     with urllib.request.urlopen(istek, timeout=30) as yanit:
         veri = json.load(yanit)
     return "".join(p.get("text", "") for p in veri["candidates"][0]["content"]["parts"]).strip()
 
 
-def cevapla(soru: str, baglam: dict, anahtar: str | None = None) -> tuple[str, bool]:
-    """(cevap, yapay zekâ modeli mi üretti) döndürür."""
+def _hata_metni(hata: Exception) -> str:
+    """Ekranda gösterilecek kısa hata; anahtar ya da istek içeriği yazılmaz."""
+    if not isinstance(hata, urllib.error.HTTPError):
+        return type(hata).__name__
+    try:
+        neden = json.load(hata)["error"]["status"]
+    except (OSError, ValueError, KeyError, TypeError):
+        neden = hata.reason
+    return f"HTTP {hata.code} {neden}"
+
+
+def cevapla(soru: str, baglam: dict, anahtar: str | None = None) -> tuple[str, bool, str | None]:
+    """(cevap, yapay zekâ modeli mi üretti, model çağrısı hatası) döndürür."""
+    hata = None
     if anahtar:
-        try:
-            metin = _gemini(soru, baglam, anahtar)
-            if metin:
-                return metin, True
-        except (OSError, ValueError, KeyError, IndexError):
-            pass  # ağ, kota ya da beklenmeyen yanıt: yerel cevaba düş
-    return yerel_cevap(soru, baglam), False
+        for model in MODELLER:
+            try:
+                metin = _gemini(soru, baglam, anahtar.strip(), model)
+                if metin:
+                    return metin, True, None
+                hata = "boş yanıt"
+            except urllib.error.HTTPError as e:
+                hata = _hata_metni(e)
+                if e.code == 404:
+                    continue
+            except (OSError, ValueError, KeyError, IndexError) as e:
+                hata = _hata_metni(e)
+            break
+    return yerel_cevap(soru, baglam), False, hata

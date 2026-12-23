@@ -648,8 +648,10 @@ with t_asistan:
                       "ozel_durumlar": [f"{d.ad}: {d.aciklama}" for d in s["ozel"].durumlar],
                       "gorevler": [g.baslik for g in koc.gorevler(model, girdi, s["kart_limiti"], duzelt)]}
             hak = st.session_state.get("yz_sayisi", 0)  # herkese açık demoda kota tükenmesin
-            cevap, yz = asistan.cevapla(soru, baglam, anahtar if hak < 15 else None)
+            cevap, yz, hata = asistan.cevapla(soru, baglam, anahtar if hak < 15 else None)
             st.session_state["yz_sayisi"] = hak + int(yz)
+            if hata:
+                cevap += f"\n\n_Yapay zekâya ulaşılamadı ({hata}); hazır cevap gösteriliyor._"
             st.session_state["sohbet"].append((soru, cevap))
         for q, c in st.session_state["sohbet"]:
             st.chat_message("user").write(q)
