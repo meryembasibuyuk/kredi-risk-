@@ -21,6 +21,7 @@ class OzelDurumAyarlari:
     unutulan_en_uzun_ay: int = 2             # ve ardışık en uzun gecikme (3+ ay = ağır gecikme kuralı)
     agir_gecikme_ay: int = 3                 # 90+ gün: otomatik onay verilmez
     tam_odeyen_orani: float = 0.95           # ekstreyi (neredeyse) tam ödeyen
+    azami_borc_gelir_orani: float = 0.50     # mevcut taksit / net gelir bunu aşarsa otomatik onay yok
 
 
 @dataclass
@@ -62,6 +63,8 @@ def durumlari_bul(
     limit_kullanim_orani: float,
     kart_limiti: float,
     gecikmis_borc_tl: float = 0.0,
+    mevcut_aylik_taksit_tl: float = 0.0,
+    aylik_gelir_tl: float = 0.0,
     ayar: OzelDurumAyarlari = OzelDurumAyarlari(),
 ) -> OzelDurumSonucu:
     """Girdiye uyan özel durumları bulur ve karar önerisine en fazla bir kademe etki eder."""
@@ -91,6 +94,17 @@ def durumlari_bul(
             "başvuru uzman tarafından incelenir.",
             "sertlestir"))
         if karar == "Onayla":
+            nihai = "Manuel İnceleme"
+
+    # Borç yükü: model geliri hiç görmez; mevcut taksitler gelire göre yüksekse otomatik onay verilmez.
+    if mevcut_aylik_taksit_tl > 0 and mevcut_aylik_taksit_tl > ayar.azami_borc_gelir_orani * max(aylik_gelir_tl, 0.0):
+        durumlar.append(OzelDurum(
+            "yuksek_borc_yuku", "Borç yükü yüksek",
+            f"Mevcut aylık taksit ödemeleriniz ({_tl(mevcut_aylik_taksit_tl)}) aylık net gelirinizin "
+            f"({_tl(aylik_gelir_tl)}) %{ayar.azami_borc_gelir_orani * 100:.0f}'sinden fazla. Model geliri görmediği için "
+            "bu kural uygulanır: otomatik onay verilmez, başvuru uzman tarafından incelenir.",
+            "sertlestir"))
+        if nihai == "Onayla":
             nihai = "Manuel İnceleme"
 
     # 3) Limiti çok kullanan ama ekstreyi tam ödeyen kişi: model limit kullanımını riskli sayar.

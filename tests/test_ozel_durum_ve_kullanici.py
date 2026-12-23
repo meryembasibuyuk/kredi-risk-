@@ -46,6 +46,15 @@ class OzelDurumTest(unittest.TestCase):
         r = _bul("Onayla", gecikme_sayisi=2, en_uzun_gecikme=3, gecikmis_borc_tl=0)
         self.assertEqual(r.nihai_karar, "Manuel İnceleme")
 
+    def test_yuksek_borc_yuku_otomatik_onayi_engeller(self):
+        kw = dict(gecikme_sayisi=0, en_uzun_gecikme=0, gecikmis_borc_tl=0, aylik_gelir_tl=40000)
+        self.assertEqual(_bul("Onayla", mevcut_aylik_taksit_tl=25000, **kw).nihai_karar, "Manuel İnceleme")
+        self.assertEqual(_bul("Onayla", mevcut_aylik_taksit_tl=20000, **kw).nihai_karar, "Onayla")
+        self.assertEqual(_bul("Reddet", mevcut_aylik_taksit_tl=25000, **kw).nihai_karar, "Reddet")
+        # unutulan borç yumuşatması borç yükünü aşamaz
+        r = _bul("Manuel İnceleme", mevcut_aylik_taksit_tl=25000, aylik_gelir_tl=40000)
+        self.assertEqual(r.nihai_karar, "Manuel İnceleme")
+
     def test_tam_odeyen_yuksek_kullanim_sadece_not(self):
         r = _bul("Manuel İnceleme", gecikme_sayisi=0, en_uzun_gecikme=0, gecikmis_borc_tl=0, limit_kullanim_orani=0.9, odeme_orani=1.0)
         self.assertEqual(r.nihai_karar, "Manuel İnceleme")

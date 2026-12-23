@@ -25,6 +25,9 @@ bir borç onun için aynıdır. Kurallar açık, gerekçeli ve kararı en fazla 
 Tayvan ölçeğinde yaklaşık %70 olan risk %34 görünür, Reddet eşiği ise %50'dir. Bu yüzden Türkiye modunda Reddet çok seyrektir
 (test kümesinde ağırlıklı yaklaşık %0,3). Bu bir sınırlılıktır; gerçek Türkiye verisiyle yeniden eğitim ve eşik seçimi gerekir.
 
+**Gelir hesaba katılıyor mu?** Model geliri görmez (eğitim verisinde yok). Mevcut taksitler net gelirin %50'sini aşarsa
+özel durum kuralı otomatik onayı engeller. %50 sınırı bir referans varsayımdır (Akbank'ın yayımladığı değer).
+
 **Bankalar onaylar mı?** Bilemeyiz. Banka kriterleri gizlidir; tablo yalnızca yayımlanmış şartlara dayalı ön değerlendirmedir.
 
 **Parolalar güvenli mi?** Düz metin saklanmaz (tuzlu PBKDF2). Yine de prototiptir ve kayıtlar sunucuda kalıcı olmayabilir.

@@ -301,7 +301,8 @@ with t1:
         ozel = ozel_durumlar.durumlari_bul(
             karar=karar_ver(risk, esik_onay, esik_red), gecikme_sayisi=gecikme_sayisi, en_uzun_gecikme=en_uzun,
             odeme_orani=float(girdi["odeme_orani"].iloc[0]), limit_kullanim_orani=float(girdi["limit_kullanim_orani"].iloc[0]),
-            kart_limiti=kart_limiti, gecikmis_borc_tl=gecikmis_borc)
+            kart_limiti=kart_limiti, gecikmis_borc_tl=gecikmis_borc,
+            mevcut_aylik_taksit_tl=mevcut_borc, aylik_gelir_tl=aylik_gelir)
         st.session_state["s"]["ozel"] = ozel
         if st.session_state.get("kullanici"):
             kullanici.gecmise_ekle(st.session_state["kullanici"], risk, ozel.model_karari, ozel.nihai_karar,
@@ -366,7 +367,7 @@ with t1:
             oneriler = ["Gecikmiş küçük borcunuzu hemen kapatın; yumuşatılan öneri bu koşula bağlıdır."]
             st.warning(oneriler[0])
         elif ozel.degisti and karar == "Manuel İnceleme":
-            oneriler = ["Ağır gecikme geçmişi nedeniyle başvurunuz uzman tarafından incelenmelidir."]
+            oneriler = ["Yukarıdaki özel durum nedeniyle başvurunuz uzman tarafından incelenmelidir."]
             st.warning(oneriler[0])
         elif hedef is None:
             oneriler = ["Onayla bölgesindesiniz. Limit kullanımınızı ve ödeme alışkanlığınızı koruyun."]
