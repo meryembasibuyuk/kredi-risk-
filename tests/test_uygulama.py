@@ -38,6 +38,12 @@ class UygulamaTest(unittest.TestCase):
         self.assertIn('class="yol"', _tum_metin(at))
         self.assertTrue(len(at.download_button) > 0)
 
+    def test_riskli_profil_model_tarafinda_onaylanmaz(self):
+        at = AppTest.from_file(APP, default_timeout=180).run()
+        at.selectbox[0].select("Riskli profil").run()
+        at.button(key="karar_ver").click().run()
+        self.assertEqual(at.session_state["s"]["ozel"].model_karari, "Manuel İnceleme")
+
     def test_varsayilan_turkiye_hedef_orani_ve_esik(self):
         at = AppTest.from_file(APP, default_timeout=180).run()
         self.assertIn("BDDK takip oranı", at.selectbox[1].options[0])

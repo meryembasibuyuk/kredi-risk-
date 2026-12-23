@@ -257,6 +257,10 @@ with t1:
     if gecikme_sayisi == 0 and en_uzun > 0:
         st.warning("Gecikme ay sayısı 0 iken en uzun gecikme 0'dan büyük olamaz; gecikme ay sayısı 1 kabul edildi.")
         gecikme_sayisi = 1
+    if gecikme_sayisi == 6 and son_ay == 0:
+        st.warning("Son 6 ayın 6'sında gecikme varsa son ayda da gecikme vardır; son ay gecikmesi 1 ay kabul edildi.")
+        son_ay = 1
+        en_uzun = max(en_uzun, son_ay)
 
     if yas < 21:
         st.warning("Eğitim verisinde 21 yaş altı yok; bu yaş için tahmin güvenilir değildir.")

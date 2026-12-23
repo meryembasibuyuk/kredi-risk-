@@ -4,7 +4,7 @@
 
 1. **Güvenli profil** seçip **⚖️ Karar Ver**: risk yaklaşık %2, Onayla. "Başlıca nedenler" ve "SHAP nedir?" bölümünü gösterin.
 2. **🧾 Unutulan küçük borç örneği** → **⚖️ Karar Ver**: model yaklaşık %18 ile Manuel İnceleme der, kural Onayla'ya yumuşatır.
-3. **Riskli profil** → **⚖️ Karar Ver**: ağır gecikme kuralı otomatik onayı engeller. "Kaç ayda onay bölgesine girerim?" planını açın.
+3. **Riskli profil** → **⚖️ Karar Ver**: model yaklaşık %34 ile Manuel İnceleme der. "Kaç ayda onay bölgesine girerim?" planını açın.
 4. **🏛️ Bankalar** sekmesi: ön uygunluk tablosu ve kredi sihirbazı.
 5. **🔍 Model** sekmesi: algoritma karşılaştırması, ROC, kalibrasyon.
 6. Zaman kalırsa kenar çubuğundan giriş yapıp risk geçmişini gösterin.
@@ -21,9 +21,9 @@ temerrüt verisi bulamadık; düzey BDDK takip oranıyla uyarlanıyor (`docs/ver
 **Neden özel durum kuralları var?** Model gecikmenin tutarını ve yalnızca oranları görür. Küçük bir unutulan borç ile büyük
 bir borç onun için aynıdır. Kurallar açık, gerekçeli ve kararı en fazla bir kademe değiştirir.
 
-**Riskli profil neden yalnızca %15 görünüyor?** Türkiye modunda olasılık, düşük temerrüt oranına (%5,70) göre aşağı kayar.
-Onay eşiği %16'da kaldığı için ağır gecikmeli bir profil model tarafında onay bölgesinde kalabiliyor. Bu bir sınırlılıktır;
-ağır gecikme kuralı bu yüzden gereklidir. Gerçek Türkiye verisiyle yeniden eğitim gerekir.
+**Ağır gecikmeli biri neden Reddet almıyor?** Türkiye modunda olasılık düşük temerrüt oranına (%5,70) göre aşağı kayar;
+Tayvan ölçeğinde yaklaşık %70 olan risk %34 görünür, Reddet eşiği ise %50'dir. Bu yüzden Türkiye modunda Reddet çok seyrektir
+(test kümesinde ağırlıklı yaklaşık %0,3). Bu bir sınırlılıktır; gerçek Türkiye verisiyle yeniden eğitim ve eşik seçimi gerekir.
 
 **Bankalar onaylar mı?** Bilemeyiz. Banka kriterleri gizlidir; tablo yalnızca yayımlanmış şartlara dayalı ön değerlendirmedir.
 

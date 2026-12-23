@@ -1,7 +1,7 @@
-profil,aciklama,aylik_gelir_tl,toplam_kart_limiti_tl,kart_borcu_tl,aylik_odenen_tl,son_6_ay_gecikme_sayisi,en_uzun_gecikme_ay,yas,findeks_notu,veri_turu
-Yeni mezun,Asgari ucretli yeni mezun,22000,30000,12000,3000,0,0,24,1200,sentetik
-Ozel sektor calisani,Kart borcu yuksek orta gelirli calisan,45000,120000,95000,9000,2,1,32,1050,sentetik
-Emekli,Duzenli emekli maasi alan kisi,18000,40000,5000,4000,0,0,64,1650,sentetik
-Serbest meslek,Duzensiz geliri olan serbest calisan,60000,150000,70000,12000,1,1,38,1300,sentetik
-Guvenli profil,Dusuk borclu duzenli odeyen calisan,70000,200000,20000,20000,0,0,35,1800,sentetik
-Riskli profil,Kart borcu limiti asmis ve surekli geciken kisi,25000,40000,48000,500,6,3,26,600,sentetik
+profil,aciklama,aylik_gelir_tl,toplam_kart_limiti_tl,kart_borcu_tl,aylik_odenen_tl,son_6_ay_gecikme_sayisi,en_uzun_gecikme_ay,yas,findeks_notu,son_ay_gecikme_ay,veri_turu
+Yeni mezun,Asgari ucretli yeni mezun,22000,30000,12000,3000,0,0,24,1200,0,sentetik
+Ozel sektor calisani,Kart borcu yuksek orta gelirli calisan,45000,120000,95000,9000,2,1,32,1050,0,sentetik
+Emekli,Duzenli emekli maasi alan kisi,18000,40000,5000,4000,0,0,64,1650,0,sentetik
+Serbest meslek,Duzensiz geliri olan serbest calisan,60000,150000,70000,12000,1,1,38,1300,0,sentetik
+Guvenli profil,Dusuk borclu duzenli odeyen calisan,70000,200000,20000,20000,0,0,35,1800,0,sentetik
+Riskli profil,Kart borcu limiti asmis ve surekli geciken kisi,25000,40000,48000,500,6,3,26,600,3,sentetik
