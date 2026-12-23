@@ -127,6 +127,7 @@ Sistem, Streamlit ile geliştirilmiş bir web arayüzü sunar (`streamlit run ap
 - Kredi kartı ve kredi talebi bilgi formu (örnek sentetik profillerle)
 - "⚖️ Karar Ver" düğmesi ve açıklanabilir özel durum kuralları (unutulan küçük borç, ağır gecikme, yüksek borç yükü; `src/ozel_durumlar.py`)
 - İsteğe bağlı kullanıcı girişi ve başvuru geçmişi (`src/kullanici.py`)
+- Adımlı form ve sekmeli sonuç ekranı; "100 kişiden kaçı" görseli ve müşteri sıralaması (`src/gorsel.py`)
 - Kredi sihirbazı: vadeye göre alınabilecek azami tutar ve taksit
 - "Kaç ayda onay bölgesine girerim?" planı (`src/onay_plani.py`) ve risk geçmişi grafiği
 - SHAP açıklaması ve kullanılan algoritmaların karşılaştırması
