@@ -255,3 +255,6 @@ Thumbs.db
 !models/model_metadata.json
 
 data/raw/GiveMeSomeCredit/
+
+# Kullanıcı hesapları (yerel veritabanı, repoya konmaz)
+data/kullanicilar.db

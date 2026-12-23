@@ -11,6 +11,8 @@ import pandas as pd  # noqa: E402
 
 import analiz  # noqa: E402
 import bank_matching  # noqa: E402
+import kullanici  # noqa: E402
+import ozel_durumlar  # noqa: E402
 import xai  # noqa: E402
 from decision_support import (EGITIM_TEMERRUT_ORANI, MODEL_YOLU, OOF_YOLU, bddk_takip_tablosu,  # noqa: E402
                               hedef_orana_gore_esik, karar_ver, meta_yukle, taban_orani_duzelt)
@@ -95,6 +97,51 @@ def test_hazirla():
 df_test, X_test, p_test = test_hazirla()
 
 
+# "Unutulan küçük borç" kuralını göstermek için sentetik örnek
+ORNEK_UNUTULAN = {"toplam_kart_limiti_tl": 50000, "kart_borcu_tl": 15000, "aylik_odenen_tl": 13500, "yas": 30,
+                  "son_6_ay_gecikme_sayisi": 1, "en_uzun_gecikme_ay": 1, "son_ay_gecikme_ay": 1, "gecikmis_borc_tl": 150,
+                  "aylik_gelir_tl": 40000, "findeks_notu": 0}
+
+
+def giris_paneli():
+    """Kenar çubuğunda isteğe bağlı kullanıcı girişi ve başvuru geçmişi."""
+    ad = st.session_state.get("kullanici")
+    st.subheader("👤 Hesabım")
+    if not ad:
+        st.caption("Giriş isteğe bağlıdır; giriş yaparsanız başvurularınız geçmişe kaydedilir.")
+        with st.form("giris_formu"):
+            yeni_ad = st.text_input("Kullanıcı adı")
+            parola = st.text_input("Parola", type="password")
+            giris = st.form_submit_button("Giriş yap")
+            kayit = st.form_submit_button("Kayıt ol")
+        if giris or kayit:
+            try:
+                if kayit:
+                    kullanici.kayit_ol(yeni_ad, parola)
+                if kullanici.giris_yap(yeni_ad, parola):
+                    st.session_state["kullanici"] = yeni_ad.strip().lower()
+                    st.rerun()
+                else:
+                    st.error("Kullanıcı adı veya parola hatalı.")
+            except kullanici.KullaniciHatasi as hata:
+                st.error(str(hata))
+        st.caption("Akademik prototip: gerçek parolanızı kullanmayın. Kayıtlar sunucu yeniden başlarsa silinebilir.")
+        return
+    st.write(f"Giriş yapan: **{ad}**")
+    kayitlar = kullanici.gecmis(ad)
+    if kayitlar:
+        st.dataframe(pd.DataFrame([{"Zaman (UTC)": k["zaman"][:16].replace("T", " "), "Risk (%)": round(k["risk"] * 100, 1),
+                                    "Karar": k["nihai_karar"]} for k in kayitlar]), hide_index=True)
+        if st.button("Geçmişimi sil"):
+            kullanici.gecmisi_sil(ad)
+            st.rerun()
+    else:
+        st.caption("Henüz kayıtlı başvuru yok.")
+    if st.button("Çıkış yap"):
+        del st.session_state["kullanici"]
+        st.rerun()
+
+
 def _girdi_yap(degerler) -> pd.DataFrame:
     return pd.DataFrame([list(degerler)], columns=OZELLIK_SIRASI)
 
@@ -142,25 +189,38 @@ t1, t2, t4, t_diger = st.tabs(["📝 Başvuru", "🏛️ Bankalar", "🔍 Model"
 with t_diger:
     t3, t5, t6, t7 = st.tabs(["📂 Toplu tahmin", "💰 Maliyet", "⚖️ Adalet", "🇹🇷 Türkiye"])
 
+with st.sidebar:
+    giris_paneli()
+
 # ------------------------------------------------------------------ Başvuru
 with t1:
     profiller = pd.read_csv(os.path.join(KOK, "data", "external", "ornek_profiller.csv"))
     with st.expander("❓ Nasıl kullanılır?"):
         st.markdown("1. Örnek bir profil seçin ya da bilgilerinizi girin.\n"
-                    "2. **Riski Hesapla** düğmesine basın.\n"
+                    "2. **⚖️ Karar Ver** düğmesine basın.\n"
                     "3. Sonucu, nedenleri ve önerileri inceleyin; isterseniz PDF raporu indirin.")
 
     def sifirla():
         tur = st.session_state.get("tur", 0) + 1
+        ad = st.session_state.get("kullanici")
         st.session_state.clear()
         st.session_state["tur"] = tur
+        if ad:
+            st.session_state["kullanici"] = ad
+
+    def unutulan_ornegi_yukle():
+        sifirla()
+        st.session_state["ornek"] = True
 
     tur = st.session_state.get("tur", 0)
     secim = st.selectbox("Örnek profil (sentetik)", ["Kendim gireceğim", *profiller["profil"]], key=f"profil{tur}")
-    o = None if secim == "Kendim gireceğim" else profiller[profiller["profil"] == secim].iloc[0]
+    if secim != "Kendim gireceğim":
+        o = profiller[profiller["profil"] == secim].iloc[0]
+    else:
+        o = ORNEK_UNUTULAN if st.session_state.get("ornek") else None
 
     def v(sutun, varsayilan):
-        return varsayilan if o is None else int(o[sutun])
+        return varsayilan if o is None else int(o.get(sutun, varsayilan))
 
     st.subheader("Kredi kartı bilgileriniz")
     sol, sag = st.columns(2)
@@ -172,7 +232,9 @@ with t1:
     with sag:
         gecikme_sayisi = st.slider("Son 6 ayda kaç ay ödeme gecikti?", 0, 6, v("son_6_ay_gecikme_sayisi", 0), key=f"gs{secim}{tur}")
         en_uzun = st.slider("En uzun gecikme (ay)", 0, 8, v("en_uzun_gecikme_ay", 0), key=f"eu{secim}{tur}")
-        son_ay = st.slider("Son ayda gecikme (ay, 0 = gecikme yok)", 0, 8, 0, key=f"sa{secim}{tur}")
+        son_ay = st.slider("Son ayda gecikme (ay, 0 = gecikme yok)", 0, 8, v("son_ay_gecikme_ay", 0), key=f"sa{secim}{tur}")
+        gecikmis_borc = st.number_input("Gecikmiş (ödenmemiş) borç tutarı (TL)", min_value=0, value=v("gecikmis_borc_tl", 0), step=50, key=f"gc{secim}{tur}",
+                                        help="Model bu tutarı görmez; yalnızca 'unutulan küçük borç' özel durum kuralında kullanılır.")
 
     st.subheader("Kredi talebiniz")
     k1, k2 = st.columns(2)
@@ -214,7 +276,7 @@ with t1:
         "Türkiye'de de aynı olduğu varsayılır; takip oranı ile modelin 'bir sonraki ay temerrüt' tanımı birebir aynı değildir."
     )
 
-    if st.button("Riski Hesapla", type="primary", width="stretch"):
+    if st.button("⚖️ Karar Ver", type="primary", width="stretch", key="karar_ver"):
         girdi = kullanici_ozellikleri(kart_limiti, ort_borc, ort_odeme, gecikme_sayisi, en_uzun, son_ay, yas)
         ham_risk = float(model.predict_proba(girdi)[0, 1])
         uyarlandi = abs(hedef_oran - round(EGITIM_TEMERRUT_ORANI * 100, 1)) > 1e-9  # ekrandaki varsayılan değer değiştiyse
@@ -226,14 +288,25 @@ with t1:
             kart_limiti=kart_limiti,
             ort_borc=ort_borc, yas=yas, aylik_gelir=aylik_gelir, istenen_tutar=istenen_tutar, vade=vade,
             mevcut_borc=mevcut_borc, gelir_belgesi=gelir_belgesi, findeks=findeks)
+        ozel = ozel_durumlar.durumlari_bul(
+            karar=karar_ver(risk, esik_onay, esik_red), gecikme_sayisi=gecikme_sayisi, en_uzun_gecikme=en_uzun,
+            odeme_orani=float(girdi["odeme_orani"].iloc[0]), limit_kullanim_orani=float(girdi["limit_kullanim_orani"].iloc[0]),
+            kart_limiti=kart_limiti, gecikmis_borc_tl=gecikmis_borc)
+        st.session_state["s"]["ozel"] = ozel
+        if st.session_state.get("kullanici"):
+            kullanici.gecmise_ekle(st.session_state["kullanici"], risk, ozel.model_karari, ozel.nihai_karar,
+                                   {"istenen_tutar": istenen_tutar, "vade": vade})
 
-    st.button("↺ Formu sıfırla", on_click=sifirla)
+    b1, b2 = st.columns(2)
+    b1.button("↺ Formu sıfırla", on_click=sifirla)
+    b2.button("🧾 Unutulan küçük borç örneği", on_click=unutulan_ornegi_yukle, key="ornek_unutulan")
 
     s = st.session_state.get("s")
     if s:
         girdi, risk = s["girdi"], s["risk"]
         e_onay, e_red = s["esik_onay"], s["esik_red"]
-        karar = karar_ver(risk, e_onay, e_red)
+        ozel = s["ozel"]
+        karar = ozel.nihai_karar
         duzelt = ((lambda p: taban_orani_duzelt(p, EGITIM_TEMERRUT_ORANI, s["hedef_oran"] / 100))
                   if s["uyarlandi"] else None)
         degerler = tuple(float(x) for x in girdi.iloc[0])
@@ -244,6 +317,17 @@ with t1:
             st.info(f"Olasılık, hedef popülasyon temerrüt oranı %{s['hedef_oran']:.2f} varsayımıyla uyarlandı; "
                     f"karar eşikleri bu orana göre hesaplandı (Onayla < %{e_onay * 100:.0f}, Reddet ≥ %{e_red * 100:.0f}).")
         risk_karti(risk, karar, e_onay, e_red)
+
+        if ozel.durumlar:
+            st.subheader("Özel durumlar")
+            if ozel.degisti:
+                st.info(f"Model önerisi **{ozel.model_karari}** idi; özel durum kuralı sonrası öneri **{karar}** oldu.")
+            for d in ozel.durumlar:
+                st.markdown(f"**{d.ad}:** {d.aciklama}")
+            if any(d.kod == "unutulan_kucuk_borc" for d in ozel.durumlar):
+                kapali = float(model.predict_proba(ozel_durumlar.borc_kapaninca_girdi(girdi))[0, 1])
+                kapali = duzelt(kapali) if duzelt else kapali
+                st.markdown(f"Gecikme hiç olmamış sayılsaydı model riski yaklaşık **%{kapali * 100:.1f}** olurdu.")
 
         guven = guven_karti(girdi, s["ham_risk"], s["hedef_oran"] / 100 if s["uyarlandi"] else None)
         _, guven_notu = guvenli_karar(karar, guven.guven_seviyesi)
@@ -259,11 +343,22 @@ with t1:
         nedenler = aciklama_metni(etki, girdi, ilk=1)
         st.subheader("Başlıca nedenler")
         st.markdown(nedenler)
+        with st.expander("💡 SHAP nedir, ne işe yarar?"):
+            st.markdown("SHAP, modelin verdiği risk puanının **neden** öyle çıktığını gösterir: her bilginin (gecikme, limit "
+                        "kullanımı, ödeme oranı, yaş) riski tipik bir müşteriye göre kaç puan artırdığını ya da azalttığını hesaplar. "
+                        "Böylece model kapalı bir kutu olmaz; başvuran sonucu anlayabilir, uzman da kararı denetleyebilir. "
+                        "SHAP modelin davranışını açıklar, neden-sonuç ilişkisini kanıtlamaz.")
 
         st.subheader("Öneri")
         hedef = hedef_bolge_esigi(karar, e_onay, e_red)
         oneriler = []
-        if hedef is None:
+        if ozel.degisti and any(d.kod == "unutulan_kucuk_borc" for d in ozel.durumlar):
+            oneriler = ["Gecikmiş küçük borcunuzu hemen kapatın; yumuşatılan öneri bu koşula bağlıdır."]
+            st.warning(oneriler[0])
+        elif ozel.degisti and karar == "Manuel İnceleme":
+            oneriler = ["Ağır gecikme geçmişi nedeniyle başvurunuz uzman tarafından incelenmelidir."]
+            st.warning(oneriler[0])
+        elif hedef is None:
             oneriler = ["Onayla bölgesindesiniz. Limit kullanımınızı ve ödeme alışkanlığınızı koruyun."]
             st.success(oneriler[0])
         else:
@@ -373,10 +468,10 @@ with t1:
 with t2:
     s = st.session_state.get("s")
     if not s:
-        st.info("Önce **Başvuru** sekmesinde bilgilerinizi girip *Riski Hesapla* düğmesine basın.")
+        st.info("Önce **Başvuru** sekmesinde bilgilerinizi girip *⚖️ Karar Ver* düğmesine basın.")
     else:
         risk = s["risk"]
-        karar = karar_ver(risk, s["esik_onay"], s["esik_red"])
+        karar = s["ozel"].nihai_karar
         st.subheader("Banka ön uygunluk ve maliyet karşılaştırması")
         st.info(
             "Bankaların gerçek onay kriterleri ve risk iştahı gizlidir. Bu tablo bir onay tahmini değildir. Model riski "
@@ -459,6 +554,14 @@ with t4:
         "Model, kart limitinizin ne kadarını kullandığınız, ekstre borcunuzdan ne kadarını ödediğiniz ve ne kadar geciktiğiniz gibi "
         "**davranışlara** bakar. Tutarlar yerine oranlar kullanıldığı için para birimine bağımlı değildir. "
         f"Seçilen model: `{meta['model']}`.")
+    st.subheader("Hangi makine öğrenmesi algoritmaları kullanıldı?")
+    st.markdown("5 katlı çapraz doğrulama sonuçları (eğitim verisi):\n\n"
+                "| Algoritma | Nasıl çalışır? | ROC-AUC | Brier |\n|---|---|---|---|\n"
+                "| Lojistik Regresyon | Özellikleri ağırlıklandırıp toplar (temel model) | 0.752 | 0.139 |\n"
+                "| Random Forest (ham) | Çok sayıda karar ağacının ortalaması | 0.769 | 0.135 |\n"
+                "| XGBoost | Ağaçlar sırayla öncekinin hatasını düzeltir | 0.770 | 0.135 |")
+    st.caption("Uygulamada kalibre edilmiş Random Forest kullanılır. XGBoost ile farkı istatistiksel olarak ayırt edilemez "
+               "(`reports/model_karsilastirma.md`).")
     tm = meta["test_metrikleri"]
     a, b, c, d, e = st.columns(5)
     a.metric("ROC-AUC", tm["roc_auc"])
