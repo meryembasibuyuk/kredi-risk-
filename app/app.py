@@ -12,6 +12,7 @@ import pandas as pd  # noqa: E402
 import analiz  # noqa: E402
 import bank_matching  # noqa: E402
 import gorsel  # noqa: E402
+import koc  # noqa: E402
 import kullanici  # noqa: E402
 import ozel_durumlar  # noqa: E402
 import xai  # noqa: E402
@@ -377,6 +378,25 @@ with t1:
                             "SHAP modelin davranışını açıklar, neden-sonuç ilişkisini kanıtlamaz.")
 
         with s_yap:
+            st.subheader("🏋️ Kredi koçunuz")
+            plan_gorev = koc.gorevler(model, girdi, s["kart_limiti"], duzelt)
+            if not plan_gorev:
+                st.markdown("Modele göre şu an riskinizi belirgin biçimde düşürecek bir görev yok. Düzeninizi koruyun.")
+            else:
+                st.caption("Görevleri işaretleyip riskinizin nasıl değiştiğini görün.")
+                yapilan = {}
+                adet = 0
+                for i, g in enumerate(plan_gorev, 1):
+                    if st.checkbox(f"Görev {i}: {g.baslik} (−{g.dusus_puan:.1f} puan)", key=f"g{g.kod}{hash(degerler)}"):
+                        yapilan.update(g.degisiklik)
+                        adet += 1
+                st.progress(adet / len(plan_gorev), text=f"{adet}/{len(plan_gorev)} görev")
+                koc_risk = koc.risk_hesapla(model, girdi, yapilan, duzelt)
+                st.metric("Görevlerden sonra risk", f"%{koc_risk * 100:.1f}",
+                          f"{(koc_risk - risk) * 100:+.1f} puan", delta_color="inverse")
+                st.caption("Puanlar görevler sırayla yapıldığında geçerlidir; tek tek işaretlenirse farklı olabilir. "
+                           "Model senaryosudur, banka onayı sözü değildir.")
+
             st.subheader("Öneri")
             hedef = hedef_bolge_esigi(karar, e_onay, e_red)
             oneriler = []
