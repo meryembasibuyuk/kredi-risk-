@@ -171,8 +171,12 @@ def _girdi_yap(degerler) -> pd.DataFrame:
 
 
 @st.cache_data(show_spinner="Açıklama hesaplanıyor...")
-def shap_hesapla(degerler: tuple):
-    return xai.shap_etkileri(model, _girdi_yap(degerler), X_test)
+def shap_hesapla(degerler: tuple, hedef_oran: float | None = None):
+    donustur = None
+    if hedef_oran is not None:
+        def donustur(p):
+            return taban_orani_duzelt(p, EGITIM_TEMERRUT_ORANI, hedef_oran / 100)
+    return xai.shap_etkileri(model, _girdi_yap(degerler), X_test, donustur)
 
 
 @st.cache_data(show_spinner="LIME açıklaması hesaplanıyor...")
@@ -372,7 +376,7 @@ with t1:
             st.warning("⚠️ " + guven_notu)
 
         try:
-            etki = shap_hesapla(degerler)
+            etki = shap_hesapla(degerler, s["hedef_oran"] if s["uyarlandi"] else None)
             kaynak = "SHAP"
         except ImportError:
             etki = analiz.aciklama(model, girdi, X_test)
@@ -383,9 +387,7 @@ with t1:
             st.subheader("Başlıca nedenler")
             st.markdown(nedenler)
             st.markdown(gorsel.etki_html(etki, ADLAR), unsafe_allow_html=True)
-            if s["uyarlandi"]:
-                st.caption("Puanlar, Türkiye uyarlamasından önceki model olasılığına göredir; bu yüzden yukarıdaki riskten "
-                           "büyük görünebilir. Sıralama ve yön aynıdır.")
+            st.caption("Puanlar yukarıdaki riskle aynı ölçektedir ve tipik bir müşteriye göre hesaplanır.")
             with st.expander("💡 SHAP nedir, ne işe yarar?"):
                 st.markdown("SHAP, modelin verdiği risk puanının **neden** öyle çıktığını gösterir: her bilginin (gecikme, limit "
                             "kullanımı, ödeme oranı, yaş) riski tipik bir müşteriye göre kaç puan artırdığını ya da azalttığını hesaplar. "
@@ -520,7 +522,8 @@ with t1:
 
         with s_detay:
             with st.expander("🔬 Teknik detay: SHAP, LIME ve medyan referanslı etki"):
-                st.caption("Pozitif değer: bu bilgi, tipik müşteriye göre riski artırıyor.")
+                st.caption("Pozitif değer: bu bilgi, tipik müşteriye göre riski artırıyor. LIME ve medyan referanslı etki, "
+                           "popülasyon uyarlamasından önceki ham olasılığa göredir.")
                 ozet_etken = xai.etken_ozeti(etki.rename(index=ADLAR))
                 st.markdown("**Başlıca etkenler (açıklama yöntemine göre, olasılık katkısı):** riski artıran → "
                             + (", ".join(ozet_etken["riski_artiran"]) or "yok")
@@ -529,7 +532,7 @@ with t1:
                 with g1:
                     st.markdown("**SHAP**")
                     try:
-                        st.bar_chart(shap_hesapla(degerler).rename(index=ADLAR), horizontal=True)
+                        st.bar_chart(etki.rename(index=ADLAR), horizontal=True)
                     except ImportError:
                         st.info("SHAP için: pip install shap")
                 with g2:
@@ -565,7 +568,7 @@ with t2:
         m1, m2, m3 = st.columns(3)
         m1.metric("Risk", f"%{risk * 100:.1f}")
         m2.metric("Karar önerisi", karar)
-        m3.metric("İstenen kredi", f"{s['istenen_tutar']:,.0f} TL".replace(",", "."), f"{s['vade']} ay", delta_color="off")
+        m3.metric("İstenen kredi", f"{s['istenen_tutar']:,.0f} TL".replace(",", "."), f"{s['vade']} ay", delta_color="off", delta_arrow="off")
         sonuclar = bank_matching.degerlendir(
             risk_olasiligi=risk,
             karar=karar,
@@ -647,7 +650,8 @@ def baglam_olustur(s, basit=False):
     return {"risk": round(s["risk"] * 100, 1), "karar": s["ozel"].nihai_karar, "basit_anlat": basit,
             "girdiler": {k: round(float(v), 2) for k, v in girdi.iloc[0].items()},
             "kredi_secenekleri": secenekler.to_dict("records"),
-            "nedenler": aciklama_metni(shap_hesapla(tuple(float(x) for x in girdi.iloc[0])), girdi),
+            "nedenler": aciklama_metni(shap_hesapla(tuple(float(x) for x in girdi.iloc[0]),
+                                                    s["hedef_oran"] if s["uyarlandi"] else None), girdi),
             "ozel_durumlar": [f"{d.ad}: {d.aciklama}" for d in s["ozel"].durumlar],
             "gorevler": [g.baslik for g in koc.gorevler(model, girdi, s["kart_limiti"], risk_duzeltici(s))]}
 
@@ -680,9 +684,10 @@ with t_asistan:
                 st.chat_message("user").write(q)
                 st.chat_message("assistant").markdown(c)
         hazir = None
-        for sutun, ornek in zip(st.columns(3), ("Neden bu sonuç çıktı?", "Riskimi nasıl düşürürüm?", "Ne kadar kredi alabilirim?")):
-            if sutun.button(ornek, width="stretch"):
-                hazir = ornek
+        with st.container(horizontal=True):
+            for ornek in ("Neden bu sonuç çıktı?", "Riskimi nasıl düşürürüm?", "Ne kadar kredi alabilirim?"):
+                if st.button(ornek):
+                    hazir = ornek
         soru = st.chat_input("Sonucunuzla ilgili bir soru yazın", max_chars=500) or hazir
         if soru:
             with kutu:
@@ -788,7 +793,9 @@ with t_yz:
 
 # ------------------------------------------------------------------ Toplu tahmin
 with t3:
-    st.write("UCI veri seti sütunlarını içeren bir CSV yükleyin.")
+    st.write("UCI veri seti sütunlarını içeren bir CSV yükleyin. Denemek için örnek dosyayı indirip aşağıya yükleyin.")
+    st.download_button("⬇️ Örnek CSV (test verisinden 20 müşteri)",
+                       df_test.drop(columns=[analiz.HEDEF]).head(20).to_csv(index=False), "ornek_toplu.csv", "text/csv")
     dosya = st.file_uploader("CSV dosyası", type="csv")
     if dosya:
         toplu = pd.read_csv(dosya)
@@ -823,12 +830,9 @@ with t4:
     st.caption("Uygulamada kalibre edilmiş Random Forest kullanılır. XGBoost ile farkı istatistiksel olarak ayırt edilemez "
                "(`reports/model_karsilastirma.md`).")
     tm = meta["test_metrikleri"]
-    a, b, c, d, e = st.columns(5)
-    a.metric("ROC-AUC", tm["roc_auc"])
-    b.metric("PR-AUC", tm["pr_auc"])
-    c.metric("KS", tm["ks"])
-    d.metric("Gini", tm["gini"])
-    e.metric("Brier", tm["brier"])
+    with st.container(horizontal=True):
+        for ad_m, anahtar_m in (("ROC-AUC", "roc_auc"), ("PR-AUC", "pr_auc"), ("KS", "ks"), ("Gini", "gini"), ("Brier", "brier")):
+            st.metric(ad_m, f"{tm[anahtar_m]:.3f}", width=92)
     st.caption("Metrikler 6.000 kişilik test kümesinde, eşik ve model seçiminden bağımsız olarak bir kez hesaplanmıştır.")
 
     st.subheader("Hangi bilgi genel olarak en çok etkili?")
@@ -851,11 +855,9 @@ with t4:
         r2.caption("Bölgeler artan risk sırasındadır. Türkiye uyarlamasında sınıf payları hedef orana göre ağırlıklandırılmıştır.")
 
     st.subheader("Olasılıklar ne kadar güvenilir? (kalibrasyon)")
-    k1, k2 = st.columns([1, 1])
-    with k1:
-        if os.path.exists(cal_png):
-            st.image(cal_png)
-    with k2:
+    if os.path.exists(cal_png):
+        st.image(cal_png, width=380)
+    with st.container():
         st.write("Modelin verdiği olasılık gerçek temerrüt oranına yakınsa eğri köşegene yakın olur. "
                  "Eğri köşegenin hafif altında kaldığında model riski gerçeğinden biraz yüksek (temkinli) tahmin eder.")
         bolge = pd.DataFrame(meta["test_karar_bolgeleri"]).T
@@ -903,7 +905,7 @@ with t7:
     cols = st.columns(len(bt))
     ad = {"kredi_karti": "Kredi kartı", "ihtiyac_kredisi": "İhtiyaç kredisi", "sektor_ortalamasi": "Sektör ortalaması"}
     for c, (_, r) in zip(cols, bt.iterrows()):
-        c.metric(ad.get(r["urun"], r["urun"]), f"%{r['takip_orani_yuzde']:.2f}", f"{r['tarih']}", delta_color="off")
+        c.metric(ad.get(r["urun"], r["urun"]), f"%{r['takip_orani_yuzde']:.2f}", f"{r['tarih']}", delta_color="off", delta_arrow="off")
     st.caption("Kaynak: BDDK verileri, haber sitesi aktarımıyla (resmi bültenle teyit edilmeli). Kredi kartı ve ihtiyaç kredisi oranları, "
                "Başvuru sekmesindeki Türkiye senaryosunun hedef temerrüt oranıdır ve karar eşiklerini belirler.")
     duy_png = os.path.join(KOK, "reports", "duyarlilik_analizi.png")

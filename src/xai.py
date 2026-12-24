@@ -1,6 +1,7 @@
 """Güncel model için SHAP ve LIME açıklamaları."""
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 
@@ -12,7 +13,8 @@ def _tek_satir_df(girdi: pd.DataFrame | pd.Series) -> pd.DataFrame:
     return girdi.iloc[[0]]
 
 
-def shap_etkileri(model, girdi: pd.DataFrame | pd.Series, referans: pd.DataFrame) -> pd.Series:
+def shap_etkileri(model, girdi: pd.DataFrame | pd.Series, referans: pd.DataFrame, donustur=None) -> pd.Series:
+    """donustur: olasılığa uygulanacak uyarlama (ör. Türkiye taban oranı); katkılar ekrandaki riskle aynı ölçekte olur."""
     import shap
 
     x_df = _tek_satir_df(girdi)
@@ -21,7 +23,10 @@ def shap_etkileri(model, girdi: pd.DataFrame | pd.Series, referans: pd.DataFrame
         raise ValueError("SHAP arka planı için referans veri boş olamaz.")
 
     arka = referans.sample(ornek_sayisi, random_state=42)
-    f = lambda x: model.predict_proba(pd.DataFrame(x, columns=x_df.columns))[:, 1]
+    def f(x):
+        p = model.predict_proba(pd.DataFrame(x, columns=x_df.columns))[:, 1]
+        return p if donustur is None else np.array([donustur(float(v)) for v in p])
+
     deger = shap.Explainer(f, arka)(x_df).values[0]
     return pd.Series(deger, index=x_df.columns, name="SHAP")
 
