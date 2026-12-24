@@ -9,7 +9,8 @@ import json
 import urllib.error
 import urllib.request
 
-MODELLER = ("gemini-3.8-flash", "gemini-flash-latest")  # ilki bulunamazsa (404) ikincisi denenir
+# biri yoğunsa, kotası doluysa ya da yanıt vermezse sıradaki denenir
+MODELLER = ("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite")
 ADRES = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
 
 TALIMAT = (
@@ -52,7 +53,7 @@ def _gemini(soru: str, baglam: dict, anahtar: str, model: str) -> str:
              "contents": [{"role": "user", "parts": [{"text": soru[:500]}]}]}
     istek = urllib.request.Request(ADRES.format(model), data=json.dumps(govde).encode("utf-8"),
                                    headers={"Content-Type": "application/json", "x-goog-api-key": anahtar})
-    with urllib.request.urlopen(istek, timeout=30) as yanit:
+    with urllib.request.urlopen(istek, timeout=20) as yanit:
         veri = json.load(yanit)
     return "".join(p.get("text", "") for p in veri["candidates"][0]["content"]["parts"]).strip()
 
@@ -80,9 +81,8 @@ def cevapla(soru: str, baglam: dict, anahtar: str | None = None) -> tuple[str, b
                 hata = "boş yanıt"
             except urllib.error.HTTPError as e:
                 hata = _hata_metni(e)
-                if e.code == 404:
-                    continue
+                if e.code not in (404, 429, 500, 503, 504):  # anahtar/istek hatası: başka model de işe yaramaz
+                    break
             except (OSError, ValueError, KeyError, IndexError) as e:
                 hata = _hata_metni(e)
-            break
     return yerel_cevap(soru, baglam), False, hata

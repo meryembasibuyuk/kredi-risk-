@@ -28,6 +28,13 @@ class AsistanTest(unittest.TestCase):
         with mock.patch("urllib.request.urlopen", side_effect=red):
             self.assertEqual(asistan.cevapla("neden", B, "x")[2], "HTTP 400 INVALID_ARGUMENT")
 
+    def test_yogun_modelde_yedege_gecer(self):
+        yogun = urllib.error.HTTPError("u", 503, "Unavailable", {}, io.BytesIO(b"{}"))
+        yanit = io.BytesIO(json.dumps({"candidates": [{"content": {"parts": [{"text": "Tamam"}]}}]}).encode())
+        with mock.patch("urllib.request.urlopen", side_effect=[yogun, TimeoutError(), yanit]) as cagri:
+            self.assertEqual(asistan.cevapla("selam", B, "x"), ("Tamam", True, None))
+        self.assertIn(asistan.MODELLER[2], cagri.call_args.args[0].full_url)
+
 
 if __name__ == "__main__":
     unittest.main()
