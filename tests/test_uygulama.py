@@ -65,3 +65,13 @@ class UygulamaTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_ozel_kural_karar_degistirince_risk_dusuk_demez():
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    at.button(key="ornek_unutulan").click().run()
+    at.button(key="karar_ver").click().run()
+    assert not at.exception
+    metin = " ".join(m.value for m in at.markdown)
+    assert "Özel durum kuralıyla değişti" in metin
+    assert "Her bilgi riskinizi" in metin

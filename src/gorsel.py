@@ -22,3 +22,19 @@ def siralama_html(oran: int) -> str:
             f'<p>Test verisindeki müşterilerin %{oran}\'inin model riski sizinkinden yüksek.</p>'
             f'<div class="serit"><span style="width:{oran}%"></span></div>'
             '<p class="not">Kıyas grubu: Tayvan verisindeki 6.000 test müşterisi.</p></div>')
+
+
+def etki_html(etki, adlar: dict) -> str:
+    """Her bilginin riske katkısı: kırmızı sağa (artırır), yeşil sola (azaltır). etki: özellik -> olasılık katkısı."""
+    puan = {a: float(v) * 100 for a, v in etki.items()}
+    en_buyuk = max((abs(v) for v in puan.values()), default=0) or 1.0
+    satirlar = []
+    for ad, v in sorted(puan.items(), key=lambda x: -abs(x[1])):
+        genislik = abs(v) / en_buyuk * 50
+        renk, konum = ("#D64545", "left:50%") if v > 0 else ("#2E9E5B", "right:50%")
+        yazi = f"{v:+.1f}" if abs(v) >= 0.05 else "0.0"
+        satirlar.append(f'<div class="etki"><span>{adlar.get(ad, ad)}</span>'
+                        f'<div class="eksen"><i style="{konum};width:{genislik:.1f}%;background:{renk}"></i></div>'
+                        f'<b>{yazi}</b></div>')
+    return ('<div class="kutu"><p>Her bilgi riskinizi ne kadar değiştirdi? (puan)</p>' + "".join(satirlar)
+            + '<p class="not">🟥 sağa: riski artırır · 🟩 sola: riski azaltır · çubuk uzunsa etkisi büyüktür.</p></div>')

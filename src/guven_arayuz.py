@@ -15,6 +15,14 @@ def katman_yukle() -> GuvenKatmani:
     return GuvenKatmani.egitimden_kur()
 
 
+# Konformal küme davranış benzerliğini söyler; risk düşükken "temerrüt bekleniyor" demek yanlış anlaşılır.
+KUME_ANLATIMI = {
+    (0,): "Davranışlarınız ağırlıklı olarak ödemesini aksatmayan müşterilere benziyor.",
+    (1,): "Davranışlarınızda, temerrüde düşen müşterilerde görülen bir örüntü var; bu, temerrüde düşeceğiniz anlamına gelmez.",
+    (0, 1): "Model davranışlarınızı iki gruptan birine net olarak ayıramıyor.",
+}
+
+
 def guven_karti(girdi_df, ham_risk: float, hedef_oran: float | None = None,
                 alfa: float = ALFA_VARSAYILAN) -> GuvenSonucu:
     """Güven kartını çizer ve GuvenSonucu döndürür (karar için `guvenli_karar`a verilebilir).
@@ -26,9 +34,10 @@ def guven_karti(girdi_df, ham_risk: float, hedef_oran: float | None = None,
     c1, c2, c3 = st.columns(3)
     c1.metric("Güven seviyesi", RENKLI_SEVIYE[s.guven_seviyesi])
     c2.metric("Benzer müşterilerde oran", f"%{s.gozlenen_oran * 100:.1f}",
-              f"%95 aralık: %{s.aralik_alt * 100:.1f} - %{s.aralik_ust * 100:.1f}", delta_color="off")
+              f"%95 aralık: %{s.aralik_alt * 100:.1f} - %{s.aralik_ust * 100:.1f}", delta_color="off", delta_arrow="off")
     c3.metric("Profil kapsamı", s.kapsam)
-    st.caption(f"{s.kume_etiketi}. {s.aciklama} Aralık, modelin olasılığına en yakın {s.benzer_sayisi} eğitim müşterisinin "
+    anlatim = KUME_ANLATIMI.get(s.tahmin_kumesi, s.aciklama)
+    st.caption(f"{anlatim} Aralık, modelin olasılığına en yakın {s.benzer_sayisi} eğitim müşterisinin "
                "gerçek temerrüt oranından hesaplanır.")
     for not_ in s.kapsam_notlari:
         st.warning(not_)

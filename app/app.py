@@ -67,6 +67,11 @@ st.markdown("""
 .yuz i {aspect-ratio: 1; border-radius: 50%; display: block;}
 .serit {height: 12px; border-radius: 8px; background: rgba(128,128,128,.28); overflow: hidden;}
 .serit span {display: block; height: 100%; background: #2F6DB5;}
+.etki {display: grid; grid-template-columns: minmax(7rem, 11rem) 1fr 3.2rem; gap: .6rem; align-items: center; margin: .35rem 0; font-size: .86rem;}
+.etki b {text-align: right; font-variant-numeric: tabular-nums;}
+.eksen {position: relative; height: 14px; background: rgba(128,128,128,.14); border-radius: 4px;}
+.eksen:after {content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: rgba(128,128,128,.8);}
+.eksen i {position: absolute; top: 0; bottom: 0; border-radius: 3px;}
 </style>
 <div class="hero">
   <h1>🏦 Açıklanabilir Yapay Zekâ Tabanlı Kredi Riski Tahmini</h1>
@@ -183,13 +188,14 @@ KARAR_ACIKLAMA = {"Onayla": "Risk düşük; otomatik onay bölgesinde.",
                   "Reddet": "Risk yüksek; reddedilme bölgesinde."}
 
 
-def risk_karti(risk: float, karar: str, esik_onay: float, esik_red: float):
+def risk_karti(risk: float, karar: str, esik_onay: float, esik_red: float, ozel_kural: bool = False):
     renk, zemin = RENK[karar]
+    anlatim = ("Özel durum kuralıyla değişti; aşağıdaki açıklamaya bakın." if ozel_kural else KARAR_ACIKLAMA[karar])
     st.markdown(
         f'<div class="karar" style="--c:{renk};--bg:{zemin}">'
         f'<p class="b">Temerrüt risk olasılığı</p><p class="r">%{risk * 100:.1f}</p>'
         f'<p class="k">Karar önerisi: {karar}</p>'
-        f'<p class="b">{KARAR_ACIKLAMA[karar]}</p></div>', unsafe_allow_html=True)
+        f'<p class="b">{anlatim}</p></div>', unsafe_allow_html=True)
     onay, red = esik_onay * 100, esik_red * 100
     konum = min(max(risk * 100, 0.5), 99.5)
     st.markdown(
@@ -344,7 +350,7 @@ with t1:
         if s["uyarlandi"]:
             st.info(f"Olasılık, hedef popülasyon temerrüt oranı %{s['hedef_oran']:.2f} varsayımıyla uyarlandı; "
                     f"karar eşikleri bu orana göre hesaplandı (Onayla < %{e_onay * 100:.0f}, Reddet ≥ %{e_red * 100:.0f}).")
-        risk_karti(risk, karar, e_onay, e_red)
+        risk_karti(risk, karar, e_onay, e_red, ozel.degisti)
         g1, g2 = st.columns([1.3, 1])
         g1.markdown(gorsel.yuz_kisi_html(risk, RENK[karar][0]), unsafe_allow_html=True)
         g2.markdown(gorsel.siralama_html(gorsel.daha_riskli_orani(s["ham_risk"], p_test)), unsafe_allow_html=True)
@@ -376,6 +382,10 @@ with t1:
         with s_neden:
             st.subheader("Başlıca nedenler")
             st.markdown(nedenler)
+            st.markdown(gorsel.etki_html(etki, ADLAR), unsafe_allow_html=True)
+            if s["uyarlandi"]:
+                st.caption("Puanlar, Türkiye uyarlamasından önceki model olasılığına göredir; bu yüzden yukarıdaki riskten "
+                           "büyük görünebilir. Sıralama ve yön aynıdır.")
             with st.expander("💡 SHAP nedir, ne işe yarar?"):
                 st.markdown("SHAP, modelin verdiği risk puanının **neden** öyle çıktığını gösterir: her bilginin (gecikme, limit "
                             "kullanımı, ödeme oranı, yaş) riski tipik bir müşteriye göre kaç puan artırdığını ya da azalttığını hesaplar. "
