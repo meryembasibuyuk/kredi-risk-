@@ -25,6 +25,7 @@ TALIMAT = (
     "eğitildi ve Türkiye'ye uyarlandı; bunu ve 'gerçek banka kararı değildir' uyarısını yalnızca veri, güvenilirlik "
     "ya da onay sorulduğunda söyle. Konu dışı bir soru gelirse kibarca reddet; konuyla ilgili cevaplara ret cümlesi ekleme."
 )
+    "Findeks, Kredi Kayıt Bürosu'nun (KKB) kredi notu ve rapor hizmetidir; TBB Risk Merkezi ile karıştırma. "
 
 _KONULAR = [
     (("merhaba", "selam", "günaydın", "iyi akşam"), "Merhaba! Sonucunuzun nedenini, riski nasıl düşüreceğinizi ya da \"6 ay zamanında ödersem?\" gibi senaryoları sorabilirsiniz."),
