@@ -14,6 +14,7 @@ MODELLER = ("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"
 ADRES = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
 
 TALIMAT = (
+        "Findeks, Kredi Kayıt Bürosu'nun (KKB) kredi notu ve rapor hizmetidir; TBB Risk Merkezi ile karıştırma. "
     "Sen akademik bir kredi riski prototipinin Türkçe asistanısın. SONUÇ içinde 'basit_anlat' doğruysa terim "
     "kullanmadan, çok kısa cümlelerle anlat. Gecikme ve oran rakamlarını SONUÇ içindeki "
     "'girdiler' alanından aynen al. Takip sorularında önceki konuşmayı dikkate al. Kredi tutarı sorulursa yalnızca "
@@ -25,7 +26,7 @@ TALIMAT = (
     "eğitildi ve Türkiye'ye uyarlandı; bunu ve 'gerçek banka kararı değildir' uyarısını yalnızca veri, güvenilirlik "
     "ya da onay sorulduğunda söyle. Konu dışı bir soru gelirse kibarca reddet; konuyla ilgili cevaplara ret cümlesi ekleme."
 )
-    "Findeks, Kredi Kayıt Bürosu'nun (KKB) kredi notu ve rapor hizmetidir; TBB Risk Merkezi ile karıştırma. "
+
 
 _KONULAR = [
     (("merhaba", "selam", "günaydın", "iyi akşam"), "Merhaba! Sonucunuzun nedenini, riski nasıl düşüreceğinizi ya da \"6 ay zamanında ödersem?\" gibi senaryoları sorabilirsiniz."),
