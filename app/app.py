@@ -14,6 +14,7 @@ import asistan  # noqa: E402
 import bank_matching  # noqa: E402
 import gorsel  # noqa: E402
 import koc  # noqa: E402
+import senaryo_sorusu  # noqa: E402
 import kullanici  # noqa: E402
 import ozel_durumlar  # noqa: E402
 import xai  # noqa: E402
@@ -637,6 +638,8 @@ with t_asistan:
         if st.session_state.get("sohbet_kimlik") != kimlik:  # yeni sonuç, yeni sohbet
             st.session_state["sohbet_kimlik"] = kimlik
             st.session_state["sohbet"] = []
+        basit = st.toggle("🧒 Basit anlat", key="basit_anlat", help="Yapay zekâ cevapları terimsiz ve kısa olur.")
+        st.caption("İpucu: *\"Her ay 8000 TL ödersem ne olur?\"* ya da *\"6 ay zamanında ödersem?\"* diye sorabilirsiniz.")
         hazir = None
         for sutun, ornek in zip(st.columns(3), ("Neden bu sonuç çıktı?", "Riskimi nasıl düşürürüm?", "Ne kadar kredi alabilirim?")):
             if sutun.button(ornek, width="stretch"):
@@ -648,14 +651,23 @@ with t_asistan:
                 aylik_gelir=float(s["aylik_gelir"]), mevcut_aylik_borc_odemesi=float(s["mevcut_borc"]),
                 gelir_belgesi_var=s["gelir_belgesi"], findeks_notu=int(s["findeks"]) if s["findeks"] > 0 else None)
             baglam = {"risk": round(s["risk"] * 100, 1), "karar": s["ozel"].nihai_karar,
+                      "basit_anlat": basit,
                       "girdiler": {k: round(float(v), 2) for k, v in girdi.iloc[0].items()},
                       "kredi_secenekleri": secenekler.to_dict("records"),
                       "nedenler": aciklama_metni(shap_hesapla(kimlik[0]), girdi),
                       "ozel_durumlar": [f"{d.ad}: {d.aciklama}" for d in s["ozel"].durumlar],
                       "gorevler": [g.baslik for g in koc.gorevler(model, girdi, s["kart_limiti"], duzelt)]}
             hak = st.session_state.get("yz_sayisi", 0)  # herkese açık demoda kota tükenmesin
-            cevap, yz, hata = asistan.cevapla(soru, baglam, anahtar if hak < 15 else None,
-                                             gecmis=[(q, c) for q, c in st.session_state["sohbet"]])
+            senaryo = senaryo_sorusu.cozumle(soru, girdi, s["kart_limiti"], s["ort_borc"])
+            if senaryo:  # rakamı risk modeli hesaplar, dil modeline bırakılmaz
+                once = koc.risk_hesapla(model, girdi, {}, duzelt) * 100
+                sonra = koc.risk_hesapla(model, girdi, senaryo[1], duzelt) * 100
+                yon = "düşer" if sonra < once - 0.05 else "yükselir" if sonra > once + 0.05 else "belirgin değişmez"
+                cevap, yz, hata = (f"**Senaryo: {senaryo[0]}.** Model riski %{once:.1f} → %{sonra:.1f} ({yon}). "
+                                   "Bu bir benzetimdir; banka onayı sözü değildir."), False, None
+            else:
+                cevap, yz, hata = asistan.cevapla(soru, baglam, anahtar if hak < 15 else None,
+                                                 gecmis=[(q, c) for q, c in st.session_state["sohbet"]])
             st.session_state["yz_sayisi"] = hak + int(yz)
             if hata:
                 cevap += f"\n\n_Yapay zekâya ulaşılamadı ({hata}); hazır cevap gösteriliyor._"
@@ -665,6 +677,8 @@ with t_asistan:
             st.chat_message("assistant").markdown(c)
         if st.session_state["sohbet"]:
             st.button("🗑️ Sohbeti temizle", on_click=lambda: st.session_state.update(sohbet=[]))
+            st.download_button("💾 Sohbeti indir", "\n\n".join(f"Soru: {q}\nCevap: {c}" for q, c in st.session_state["sohbet"]),
+                               file_name="kredi_asistani_sohbet.txt")
 
 # ------------------------------------------------------------------ Toplu tahmin
 with t3:
