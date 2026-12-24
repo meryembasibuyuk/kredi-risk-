@@ -665,6 +665,11 @@ with t_asistan:
                 yon = "düşer" if sonra < once - 0.05 else "yükselir" if sonra > once + 0.05 else "belirgin değişmez"
                 cevap, yz, hata = (f"**Senaryo: {senaryo[0]}.** Model riski %{once:.1f} → %{sonra:.1f} ({yon}). "
                                    "Bu bir benzetimdir; banka onayı sözü değildir."), False, None
+                if basit:
+                    etki = {"düşer": "Bu iyi: ödeyememe ihtimaliniz azalır.", "yükselir": "Dikkat: ödeyememe ihtimaliniz artar.",
+                            "belirgin değişmez": "Yani pek bir şey değişmez."}[yon]
+                    cevap = (f"**{senaryo[0].capitalize()}** olursa: sizin gibi 100 kişiden ödeyemeyen sayısı yaklaşık "
+                             f"**{round(once)}** iken **{round(sonra)}** olur. {etki} (Bu bir tahmindir.)")
             else:
                 cevap, yz, hata = asistan.cevapla(soru, baglam, anahtar if hak < 15 else None,
                                                  gecmis=[(q, c) for q, c in st.session_state["sohbet"]])
