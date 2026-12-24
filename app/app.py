@@ -7,6 +7,7 @@ import streamlit as st
 # src/ klasöründeki ortak kodu kullan (eğitim ve tahmin aynı özellikleri üretir)
 KOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(KOK, "src"))
+import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 import analiz  # noqa: E402
@@ -17,6 +18,7 @@ import koc  # noqa: E402
 import senaryo_sorusu  # noqa: E402
 import yapay_zeka  # noqa: E402
 import kullanici  # noqa: E402
+import oyun  # noqa: E402
 import ozel_durumlar  # noqa: E402
 import xai  # noqa: E402
 from decision_support import (EGITIM_TEMERRUT_ORANI, MODEL_YOLU, OOF_YOLU, bddk_takip_tablosu,  # noqa: E402
@@ -218,12 +220,17 @@ def risk_karti(risk: float, karar: str, esik_onay: float, esik_red: float, ozel_
         unsafe_allow_html=True)
 
 
-t1, t2, t_asistan, t_yz, t4, t_diger = st.tabs(["📝 Başvuru", "🏛️ Bankalar", "🤖 Asistan", "✨ Yapay Zekâ", "🔍 Model", "⚙️ Diğer"])
+t1, t2, t_asistan, t_yz, t_oyun, t4, t_diger = st.tabs(
+    ["📝 Başvuru", "🏛️ Bankalar", "🤖 Asistan", "✨ Yapay Zekâ", "🎮 Oyun", "🔍 Model", "⚙️ Diğer"])
 with t_diger:
     t3, t5, t6, t7 = st.tabs(["📂 Toplu tahmin", "💰 Maliyet", "⚖️ Adalet", "🇹🇷 Türkiye"])
 
 with st.sidebar:
     giris_paneli()
+    qr_yolu = os.path.join(KOK, "reports", "poster", "qr_demo.png")
+    if os.path.exists(qr_yolu):
+        with st.expander("📱 Telefonunda dene"):
+            st.image(qr_yolu, caption="Kamerayla okutun: canlı demo")
 
 # ------------------------------------------------------------------ Başvuru
 with t1:
@@ -618,6 +625,20 @@ with t2:
             st.caption("Taksit/gelir sınırı ve yasal vade kuralına göre hesaplanan üst sınırdır; bankanın vereceği limit farklı olabilir. "
                        "Faizler referans değerdir, vergi ve masraflar dahil değildir.")
 
+        if len(uygun):
+            st.subheader("📅 Ödeme planı")
+            banka = st.selectbox("Banka", list(uygun["Banka"]), key="plan_banka")
+            r = next(r for r in sonuclar if r.banka == banka)
+            plan_tablo = bank_matching.odeme_plani(float(s["istenen_tutar"]), r.faiz_yuzde, r.uygulanan_vade_ay)
+            p1, p2 = st.columns(2)
+            p1.metric("Toplam faiz", f"{plan_tablo['Faiz (TL)'].sum():,.0f} TL".replace(",", "."))
+            p2.metric("Toplam geri ödeme", f"{plan_tablo['Taksit (TL)'].sum():,.0f} TL".replace(",", "."))
+            st.bar_chart(plan_tablo, x="Ay", y=["Anapara (TL)", "Faiz (TL)"])
+            with st.expander("Ay ay döküm"):
+                st.dataframe(plan_tablo, width="stretch", hide_index=True)
+            st.download_button("⬇️ Ödeme planını indir", plan_tablo.to_csv(index=False), "odeme_plani.csv", "text/csv")
+            st.caption("Referans faizle hesaplanır; BSMV, KKDF, sigorta ve masraflar dahil değildir, gerçek taksit daha yüksek olur.")
+
         for r in sonuclar:
             if r.notlar:
                 with st.expander(f"{r.banka}: notlar"):
@@ -693,6 +714,20 @@ with t_asistan:
                 if st.button(ornek):
                     hazir = ornek
         soru = st.chat_input("Sonucunuzla ilgili bir soru yazın", max_chars=500) or hazir
+        if anahtar:
+            ses = st.audio_input("🎙️ Ya da sesli sorun (kayıt Google Gemini'ye gönderilir)")
+            if ses and not soru and st.session_state.get("son_ses") != hash(ses.getvalue()):  # aynı kaydı bir kez işle
+                st.session_state["son_ses"] = hash(ses.getvalue())
+                if st.session_state.get("yz_sayisi", 0) >= 15:
+                    st.warning("Bu oturumdaki yapay zekâ hakkı doldu; sorunuzu yazabilirsiniz.")
+                elif ses.size > 5 * 1024 * 1024:
+                    st.warning("Kayıt çok uzun; daha kısa bir soru kaydedin.")
+                else:
+                    with st.spinner("Sesiniz yazıya dökülüyor..."):
+                        soru, ses_hatasi = yapay_zeka.sesi_yaziya(ses.getvalue(), anahtar)
+                    st.session_state["yz_sayisi"] = st.session_state.get("yz_sayisi", 0) + 1
+                    if ses_hatasi:
+                        st.warning(f"Ses anlaşılamadı ({ses_hatasi}); sorunuzu yazabilirsiniz.")
         if soru:
             with kutu:
                 st.chat_message("user").write(soru)
@@ -795,6 +830,62 @@ with t_yz:
                 st.caption(f"Yapay zekâya ulaşılamadı ({hata}); hazır karne gösteriliyor.")
             st.download_button("💾 Karneyi indir", metin, "kredi_karnesi.txt")
 
+# ------------------------------------------------------------------ Oyun
+def yeni_musteri():
+    rng = np.random.default_rng()
+    st.session_state["oyun_no"] = oyun.musteri_sec(df_test[analiz.HEDEF], rng)
+    st.session_state.pop("oyun_cevap", None)
+
+
+def oyun_cevapla(tahmin: int):
+    no = st.session_state["oyun_no"]
+    gercek = int(df_test[analiz.HEDEF].iloc[no])
+    model_t = oyun.model_tahmini(float(p_test[no]), EGITIM_TEMERRUT_ORANI)
+    st.session_state["oyun_cevap"] = tahmin
+    skor = st.session_state.get("oyun_skor", (0, 0, 0))
+    st.session_state["oyun_skor"] = (skor[0] + (tahmin == gercek), skor[1] + (model_t == gercek), skor[2] + 1)
+
+
+with t_oyun:
+    st.subheader("🎮 Modele karşı: kim daha iyi tahmin ediyor?")
+    st.caption("Modelin eğitimde hiç görmediği gerçek (kimliksiz) bir UCI müşterisi gelir. Bir sonraki ay ödemede temerrüde "
+               "düştü mü? Oyunda müşterilerin yarısı düşmüş, yarısı düşmemiş olacak şekilde seçilir.")
+    if "oyun_no" not in st.session_state:
+        yeni_musteri()
+    no = st.session_state["oyun_no"]
+    kisi = X_test.iloc[no]
+    with st.container(horizontal=True):
+        for c in OZELLIK_SIRASI:
+            deger = (f"%{kisi[c] * 100:.0f}" if c.endswith("orani") else
+                     f"{kisi[c]:.0f}" if c in ("AGE", "gecikme_sayisi") else f"{kisi[c]:.0f} ay")
+            st.metric(ADLAR[c], deger, width=150)
+    cevap_o = st.session_state.get("oyun_cevap")
+    o1, o2 = st.columns(2)
+    o1.button("✅ Öder", on_click=oyun_cevapla, args=(0,), disabled=cevap_o is not None, width="stretch", key="oyun_oder")
+    o2.button("❌ Temerrüde düşer", on_click=oyun_cevapla, args=(1,), disabled=cevap_o is not None, width="stretch",
+              key="oyun_duser")
+    if cevap_o is not None:
+        gercek = int(df_test[analiz.HEDEF].iloc[no])
+        sonuc_m = "temerrüde düştü" if gercek else "temerrüde düşmedi"
+        (st.success if cevap_o == gercek else st.error)(
+            f"{'Bildiniz' if cevap_o == gercek else 'Bilemediniz'}: bu müşteri **{sonuc_m}**.")
+        model_t = oyun.model_tahmini(float(p_test[no]), EGITIM_TEMERRUT_ORANI)
+        st.markdown(f"Modelin verdiği olasılık **%{p_test[no] * 100:.0f}** → tahmini: "
+                    f"**{'temerrüde düşer' if model_t else 'öder'}** ({'doğru' if model_t == gercek else 'yanlış'}).")
+        st.markdown(aciklama_metni(shap_hesapla(tuple(float(x) for x in kisi)), X_test.iloc[[no]])
+                    .replace("Riskinizi", "Müşterinin riskini").replace("sizin riskinizi", "bu müşterinin riskini")
+                    .replace("kart limit kullanımınız", "kart limit kullanımı")
+                    .replace("ekstre borcunuzdan ödediğiniz pay", "ekstre borcundan ödediği pay").replace("yaşınız", "yaşı"))
+        st.button("➡️ Sıradaki müşteri", on_click=yeni_musteri, type="primary", key="oyun_yeni")
+    siz, model_s, tur_s = st.session_state.get("oyun_skor", (0, 0, 0))
+    if tur_s:
+        k1, k2, k3 = st.columns(3)
+        k1.metric("Siz", f"{siz}/{tur_s}")
+        k2.metric("Model", f"{model_s}/{tur_s}")
+        k3.metric("Oynanan", tur_s)
+    st.caption("Olasılıklar Tayvan ölçeğindedir. Model, olasılık o verinin ortalama temerrüt oranını (%22) aşarsa "
+               "'temerrüde düşer' der.")
+
 # ------------------------------------------------------------------ Toplu tahmin
 with t3:
     st.write("UCI veri seti sütunlarını içeren bir CSV yükleyin. Denemek için örnek dosyayı indirip aşağıya yükleyin.")
@@ -813,6 +904,7 @@ with t3:
             toplu["Güven"] = guven_tablo["guven"].to_numpy()
             toplu["Tahmin kümesi"] = guven_tablo["kume"].to_numpy()
             toplu["Kapsam"] = guven_tablo["kapsam"].to_numpy()
+            st.bar_chart(toplu["Karar"].value_counts().rename("Müşteri sayısı"))
             st.dataframe(toplu)
             st.caption("Güven: modelin o satırda ne kadar emin olduğu (%90 güvenli konformal tahmin kümesi ve eğitim verisi kapsamı). "
                        "Risk Tayvan taban oranına kalibre ham olasılıktır.")

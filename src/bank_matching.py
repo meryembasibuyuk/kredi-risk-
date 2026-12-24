@@ -75,6 +75,19 @@ def taksit_hesapla(tutar: float, aylik_faiz_yuzde: float, vade_ay: int) -> float
     return tutar * r / (1 - (1 + r) ** (-vade_ay))
 
 
+def odeme_plani(tutar: float, aylik_faiz_yuzde: float, vade_ay: int) -> pd.DataFrame:
+    """Eşit taksitli kredinin ay ay faiz, anapara ve kalan borç dökümü (vergi ve masraf hariç)."""
+    taksit = taksit_hesapla(tutar, aylik_faiz_yuzde, vade_ay)
+    kalan, satirlar = float(tutar), []
+    for ay in range(1, vade_ay + 1):
+        faiz = kalan * aylik_faiz_yuzde / 100.0
+        anapara = kalan if ay == vade_ay else taksit - faiz
+        kalan -= anapara
+        satirlar.append({"Ay": ay, "Taksit (TL)": round(anapara + faiz, 2), "Faiz (TL)": round(faiz, 2),
+                         "Anapara (TL)": round(anapara, 2), "Kalan borç (TL)": round(abs(kalan), 2)})
+    return pd.DataFrame(satirlar)
+
+
 def azami_tutar(taksit_siniri: float, aylik_faiz_yuzde: float, vade_ay: int, vade_tablosu: pd.DataFrame) -> float:
     """Taksit sınırını aşmadan ve yasal vade kuralına uyarak alınabilecek azami tutar."""
     if taksit_siniri <= 0:

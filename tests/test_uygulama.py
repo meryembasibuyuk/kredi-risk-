@@ -75,3 +75,14 @@ def test_ozel_kural_karar_degistirince_risk_dusuk_demez():
     metin = " ".join(m.value for m in at.markdown)
     assert "Özel durum kuralıyla değişti" in metin
     assert "Her bilgi riskinizi" in metin
+
+
+def test_oyun_ve_odeme_plani():
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    at.button(key="oyun_oder").click().run()
+    assert not at.exception
+    assert "bu müşteri" in _tum_metin(at)
+    at.button(key="oyun_yeni").click().run()
+    at.button(key="karar_ver").click().run()
+    assert not at.exception
+    assert at.selectbox(key="plan_banka")
