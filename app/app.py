@@ -665,11 +665,19 @@ with t_asistan:
                 yon = "düşer" if sonra < once - 0.05 else "yükselir" if sonra > once + 0.05 else "belirgin değişmez"
                 cevap, yz, hata = (f"**Senaryo: {senaryo[0]}.** Model riski %{once:.1f} → %{sonra:.1f} ({yon}). "
                                    "Bu bir benzetimdir; banka onayı sözü değildir."), False, None
+                simdiki = ""
+                if "odeme_orani" in senaryo[1]:
+                    tutar = f"{s['ort_odeme']:,.0f}".replace(",", ".")
+                    simdiki = f"\n\nŞu an formda ayda ortalama **{tutar} TL** ödediğinizi belirttiniz."
                 if basit:
                     etki = {"düşer": "Bu iyi: ödeyememe ihtimaliniz azalır.", "yükselir": "Dikkat: ödeyememe ihtimaliniz artar.",
                             "belirgin değişmez": "Yani pek bir şey değişmez."}[yon]
-                    cevap = (f"**{senaryo[0].capitalize()}** olursa: sizin gibi 100 kişiden ödeyemeyen sayısı yaklaşık "
+                    cevap = (f"**{senaryo[0][:1].upper() + senaryo[0][1:]}** olursa: sizin gibi 100 kişiden ödeyemeyen sayısı yaklaşık "
                              f"**{round(once)}** iken **{round(sonra)}** olur. {etki} (Bu bir tahmindir.)")
+                    if round(once) == round(sonra):
+                        cevap = (f"**{senaryo[0][:1].upper() + senaryo[0][1:]}** olursa pek bir şey değişmez: sizin gibi 100 kişiden "
+                                 f"ödeyemeyen sayısı yine yaklaşık **{round(once)}** olur. (Bu bir tahmindir.)")
+                cevap += simdiki
             else:
                 cevap, yz, hata = asistan.cevapla(soru, baglam, anahtar if hak < 15 else None,
                                                  gecmis=[(q, c) for q, c in st.session_state["sohbet"]])

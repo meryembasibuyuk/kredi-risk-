@@ -9,7 +9,21 @@
 5. **🔍 Model** sekmesi: algoritma karşılaştırması, ROC, kalibrasyon.
 6. Zaman kalırsa kenar çubuğundan giriş yapıp risk geçmişini gösterin.
 
+## Yeni özellikler (demoda 1 dakika)
+
+- **Kredi koçu** (Ne yapmalıyım? sekmesi): riski en çok düşüren görevler ve ilerleme çubuğu.
+- **Kredi sihirbazı** (Bankalar sekmesi): vadeye göre hesaplanan üst sınır ve taksit.
+- **Asistan**: "Ne kadar kredi alabilirim?" → "Peki 24 ay için?" → "6 ay zamanında ödersem?" sorularını sorun.
+  "Basit anlat" seçeneğini gösterin. İnternet ya da Gemini takılırsa hazır cevaplar çalışır.
+
 ## Olası sorular
+
+**Asistan kararı kendisi mi veriyor?** Hayır. Kararı model ve açık kurallar verir; yapay zekâ (Gemini) hesaplanan sonucu
+sade dille anlatır. "Ya şöyle yaparsam?" rakamlarını dil modeli değil, risk modeli hesaplar. Yine de yazdığı cevaplar
+hatalı olabilir.
+
+**Asistana hangi bilgiler gidiyor?** Soru, son mesajlar, sonuç özeti, gecikme ve oran bilgileri ve kredi seçenekleri
+Google Gemini'ye gönderilir; ad ve parola gönderilmez.
 
 **Veri nereden?** UCI Default of Credit Card Clients (Tayvan, 2005, 30.000 kayıt, CC BY 4.0). Türkiye'de birey bazlı açık
 temerrüt verisi bulamadık; düzey BDDK takip oranıyla uyarlanıyor (`docs/veri_kaynaklari.md`).
