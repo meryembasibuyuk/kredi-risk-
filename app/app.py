@@ -15,6 +15,7 @@ import bank_matching  # noqa: E402
 import gorsel  # noqa: E402
 import koc  # noqa: E402
 import senaryo_sorusu  # noqa: E402
+import yapay_zeka  # noqa: E402
 import kullanici  # noqa: E402
 import ozel_durumlar  # noqa: E402
 import xai  # noqa: E402
@@ -203,7 +204,7 @@ def risk_karti(risk: float, karar: str, esik_onay: float, esik_red: float):
         unsafe_allow_html=True)
 
 
-t1, t2, t_asistan, t4, t_diger = st.tabs(["📝 Başvuru", "🏛️ Bankalar", "🤖 Asistan", "🔍 Model", "⚙️ Diğer"])
+t1, t2, t_asistan, t_yz, t4, t_diger = st.tabs(["📝 Başvuru", "🏛️ Bankalar", "🤖 Asistan", "✨ Yapay Zekâ", "🔍 Model", "⚙️ Diğer"])
 with t_diger:
     t3, t5, t6, t7 = st.tabs(["📂 Toplu tahmin", "💰 Maliyet", "⚖️ Adalet", "🇹🇷 Türkiye"])
 
@@ -235,11 +236,13 @@ with t1:
     if secim != "Kendim gireceğim":
         o = profiller[profiller["profil"] == secim].iloc[0]
     else:
-        o = ORNEK_UNUTULAN if st.session_state.get("ornek") else None
+        o = ORNEK_UNUTULAN if st.session_state.get("ornek") else st.session_state.get("okunan")
 
     def v(sutun, varsayilan):
         return varsayilan if o is None else int(o.get(sutun, varsayilan))
 
+    if st.session_state.get("okunan"):
+        st.success("Ekstreden okunan tutarlar forma aktarıldı. Tek ekstre 6 aylık ortalamayı göstermez; kontrol edip düzeltin.")
     with st.container(border=True):
         st.subheader("1 · Kartınız ve ödemeleriniz")
         sol, sag = st.columns(2)
@@ -620,6 +623,25 @@ def gemini_anahtari():
         return os.environ.get("GEMINI_API_KEY")
 
 
+def risk_duzeltici(s):
+    return (lambda p: taban_orani_duzelt(p, EGITIM_TEMERRUT_ORANI, s["hedef_oran"] / 100)) if s["uyarlandi"] else None
+
+
+def baglam_olustur(s, basit=False):
+    """Yapay zekâya verilen sonuç özeti (ad ve parola içermez)."""
+    girdi = s["girdi"]
+    secenekler = bank_matching.kredi_secenekleri(
+        risk_olasiligi=s["risk"], karar=s["ozel"].nihai_karar, yas=int(s["yas"]),
+        aylik_gelir=float(s["aylik_gelir"]), mevcut_aylik_borc_odemesi=float(s["mevcut_borc"]),
+        gelir_belgesi_var=s["gelir_belgesi"], findeks_notu=int(s["findeks"]) if s["findeks"] > 0 else None)
+    return {"risk": round(s["risk"] * 100, 1), "karar": s["ozel"].nihai_karar, "basit_anlat": basit,
+            "girdiler": {k: round(float(v), 2) for k, v in girdi.iloc[0].items()},
+            "kredi_secenekleri": secenekler.to_dict("records"),
+            "nedenler": aciklama_metni(shap_hesapla(tuple(float(x) for x in girdi.iloc[0])), girdi),
+            "ozel_durumlar": [f"{d.ad}: {d.aciklama}" for d in s["ozel"].durumlar],
+            "gorevler": [g.baslik for g in koc.gorevler(model, girdi, s["kart_limiti"], risk_duzeltici(s))]}
+
+
 with t_asistan:
     s = st.session_state.get("s")
     st.subheader("🤖 Kredi asistanı")
@@ -657,17 +679,7 @@ with t_asistan:
                 st.chat_message("user").write(soru)
                 bekleme = st.empty()
                 bekleme.caption("⏳ Yanıt hazırlanıyor...")
-            secenekler = bank_matching.kredi_secenekleri(
-                risk_olasiligi=s["risk"], karar=s["ozel"].nihai_karar, yas=int(s["yas"]),
-                aylik_gelir=float(s["aylik_gelir"]), mevcut_aylik_borc_odemesi=float(s["mevcut_borc"]),
-                gelir_belgesi_var=s["gelir_belgesi"], findeks_notu=int(s["findeks"]) if s["findeks"] > 0 else None)
-            baglam = {"risk": round(s["risk"] * 100, 1), "karar": s["ozel"].nihai_karar,
-                      "basit_anlat": basit,
-                      "girdiler": {k: round(float(v), 2) for k, v in girdi.iloc[0].items()},
-                      "kredi_secenekleri": secenekler.to_dict("records"),
-                      "nedenler": aciklama_metni(shap_hesapla(kimlik[0]), girdi),
-                      "ozel_durumlar": [f"{d.ad}: {d.aciklama}" for d in s["ozel"].durumlar],
-                      "gorevler": [g.baslik for g in koc.gorevler(model, girdi, s["kart_limiti"], duzelt)]}
+            baglam = baglam_olustur(s, basit)
             hak = st.session_state.get("yz_sayisi", 0)  # herkese açık demoda kota tükenmesin
             senaryo = senaryo_sorusu.cozumle(soru, girdi, s["kart_limiti"], s["ort_borc"])
             if senaryo:  # rakamı risk modeli hesaplar, dil modeline bırakılmaz
@@ -705,6 +717,64 @@ with t_asistan:
             st.button("🗑️ Sohbeti temizle", on_click=lambda: st.session_state.update(sohbet=[]))
             st.download_button("💾 Sohbeti indir", "\n\n".join(f"Soru: {q}\nCevap: {c}" for q, c in st.session_state["sohbet"]),
                                file_name="kredi_asistani_sohbet.txt")
+
+# ------------------------------------------------------------------ Yapay Zekâ
+
+
+def okunani_forma_aktar():
+    degerler = st.session_state["ekstre"]
+    sifirla()
+    st.session_state["okunan"] = degerler
+
+
+with t_yz:
+    anahtar = gemini_anahtari()
+    kalan = 15 - st.session_state.get("yz_sayisi", 0)  # herkese açık demoda kota tükenmesin
+    st.subheader("📸 Ekstreni yükle, form kendisi dolsun")
+    ornek_yolu = os.path.join(KOK, "assets", "ornek_ekstre.png")
+    st.caption("Görsel Google Gemini'ye gönderilir. Gerçek ekstre yerine örnek görseli kullanın; gerçek ekstre "
+               "yükleyecekseniz ad ve kart numarasını kapatın.")
+    with open(ornek_yolu, "rb") as dosya:
+        st.download_button("⬇️ Sentetik örnek ekstre", dosya.read(), "ornek_ekstre.png", "image/png")
+    yuklenen = st.file_uploader("Ekstre görseli (PNG ya da JPG, en fazla 5 MB)", type=["png", "jpg", "jpeg"], max_upload_size=5)
+    if not anahtar:
+        st.info("Görsel okuma için Gemini anahtarı gerekir. Kredi karnesi anahtarsız da hazırlanır.")
+    if st.button("🔍 Ekstreyi oku", disabled=not (anahtar and yuklenen and kalan > 0)):
+        if yuklenen.size > 5 * 1024 * 1024:
+            st.error("Dosya 5 MB'tan büyük.")
+        else:
+            with st.spinner("Ekstre okunuyor..."):
+                degerler, hata = yapay_zeka.ekstre_oku(yuklenen.getvalue(), yuklenen.type, anahtar)
+            st.session_state["yz_sayisi"] = st.session_state.get("yz_sayisi", 0) + 1
+            st.session_state["ekstre"] = degerler
+            if hata:
+                st.error(f"Okunamadı: {hata}")
+    if st.session_state.get("ekstre"):
+        adlar = {"toplam_kart_limiti_tl": "Kart limiti", "kart_borcu_tl": "Dönem borcu", "aylik_odenen_tl": "Ödenen tutar"}
+        for sutun, (alan, deger) in zip(st.columns(3), st.session_state["ekstre"].items()):
+            sutun.metric(adlar[alan], f"{deger:,} TL".replace(",", "."))
+        st.button("✅ Doğru, forma aktar", on_click=okunani_forma_aktar, type="primary")
+        st.caption("Aktardıktan sonra **📝 Başvuru** sekmesinde kontrol edip *⚖️ Karar Ver*'e basın.")
+
+    st.divider()
+    st.subheader("📋 Yapay zekâ kredi karnesi")
+    s = st.session_state.get("s")
+    if not s:
+        st.info("Önce **Başvuru** sekmesinde *⚖️ Karar Ver* düğmesine basın.")
+    else:
+        kimlik = (tuple(float(x) for x in s["girdi"].iloc[0]), round(s["risk"], 6), s["ozel"].nihai_karar)
+        if st.button("✨ Karnemi hazırla"):
+            with st.spinner("Karne hazırlanıyor..."):
+                metin, yz, hata = yapay_zeka.karne(baglam_olustur(s), anahtar if kalan > 0 else None)
+            st.session_state["yz_sayisi"] = st.session_state.get("yz_sayisi", 0) + int(yz)
+            st.session_state["karne"] = (kimlik, metin, hata)
+        if st.session_state.get("karne", (None,))[0] == kimlik:
+            _, metin, hata = st.session_state["karne"]
+            with st.container(border=True):
+                st.markdown(metin)
+            if hata:
+                st.caption(f"Yapay zekâya ulaşılamadı ({hata}); hazır karne gösteriliyor.")
+            st.download_button("💾 Karneyi indir", metin, "kredi_karnesi.txt")
 
 # ------------------------------------------------------------------ Toplu tahmin
 with t3:

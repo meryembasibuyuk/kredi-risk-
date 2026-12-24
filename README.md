@@ -129,6 +129,7 @@ Sistem, Streamlit ile geliştirilmiş bir web arayüzü sunar (`streamlit run ap
 - İsteğe bağlı kullanıcı girişi ve başvuru geçmişi (`src/kullanici.py`)
 - Adımlı form ve sekmeli sonuç ekranı; "100 kişiden kaçı" görseli ve müşteri sıralaması (`src/gorsel.py`)
 - 🤖 Asistan sekmesi (`src/asistan.py`): Streamlit Secrets'ta `GEMINI_API_KEY` tanımlıysa Gemini ile, yoksa hazır cevaplarla çalışır
+- ✨ Yapay Zekâ sekmesi (`src/yapay_zeka.py`): ekstre görselinden form doldurma (Gemini anahtarı gerekir) ve kişisel kredi karnesi
 - Kredi koçu: riski en çok düşüren 3 görev ve ilerleme takibi (`src/koc.py`)
 - Kredi sihirbazı: vadeye göre alınabilecek azami tutar ve taksit
 - "Kaç ayda onay bölgesine girerim?" planı (`src/onay_plani.py`) ve risk geçmişi grafiği

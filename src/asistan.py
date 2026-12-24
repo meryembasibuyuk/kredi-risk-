@@ -71,18 +71,6 @@ def yerel_cevap(soru: str, baglam: dict) -> str:
             "- 3 ay gecikirsem ne olur?\n- Borcumun yarısını ödersem?")
 
 
-def _gemini(soru: str, baglam: dict, anahtar: str, model: str, gecmis=()) -> str:
-    govde = {"systemInstruction": {"parts": [{"text": TALIMAT + "\nSONUÇ: " + json.dumps(baglam, ensure_ascii=False)}]},
-             "contents": [{"role": rol, "parts": [{"text": metin[:800]}]}
-                          for q, c in list(gecmis)[-4:] for rol, metin in (("user", q), ("model", c))]
-             + [{"role": "user", "parts": [{"text": soru[:500]}]}]}
-    istek = urllib.request.Request(ADRES.format(model), data=json.dumps(govde).encode("utf-8"),
-                                   headers={"Content-Type": "application/json", "x-goog-api-key": anahtar})
-    with urllib.request.urlopen(istek, timeout=20) as yanit:
-        veri = json.load(yanit)
-    return "".join(p.get("text", "") for p in veri["candidates"][0]["content"]["parts"]).strip()
-
-
 def _hata_metni(hata: Exception) -> str:
     """Ekranda gösterilecek kısa hata; anahtar ya da istek içeriği yazılmaz."""
     if not isinstance(hata, urllib.error.HTTPError):
@@ -94,20 +82,37 @@ def _hata_metni(hata: Exception) -> str:
     return f"HTTP {hata.code} {neden}"
 
 
+def gemini_iste(govde: dict, anahtar: str, sure: int = 20) -> tuple[str, str | None]:
+    """İsteği sırayla modellere gönderir; (metin, hata) döndürür."""
+    hata = None
+    for model in MODELLER:
+        istek = urllib.request.Request(ADRES.format(model), data=json.dumps(govde).encode("utf-8"),
+                                       headers={"Content-Type": "application/json", "x-goog-api-key": anahtar.strip()})
+        try:
+            with urllib.request.urlopen(istek, timeout=sure) as yanit:
+                veri = json.load(yanit)
+            metin = "".join(p.get("text", "") for p in veri["candidates"][0]["content"]["parts"]).strip()
+            if metin:
+                return metin, None
+            hata = "boş yanıt"
+        except urllib.error.HTTPError as e:
+            hata = _hata_metni(e)
+            if e.code not in (404, 429, 500, 503, 504):  # anahtar/istek hatası: başka model de işe yaramaz
+                break
+        except (OSError, ValueError, KeyError, IndexError) as e:
+            hata = _hata_metni(e)
+    return "", hata
+
+
 def cevapla(soru: str, baglam: dict, anahtar: str | None = None, gecmis=()) -> tuple[str, bool, str | None]:
     """(cevap, yapay zekâ modeli mi üretti, model çağrısı hatası) döndürür."""
     hata = None
     if anahtar:
-        for model in MODELLER:
-            try:
-                metin = _gemini(soru, baglam, anahtar.strip(), model, gecmis)
-                if metin:
-                    return metin, True, None
-                hata = "boş yanıt"
-            except urllib.error.HTTPError as e:
-                hata = _hata_metni(e)
-                if e.code not in (404, 429, 500, 503, 504):  # anahtar/istek hatası: başka model de işe yaramaz
-                    break
-            except (OSError, ValueError, KeyError, IndexError) as e:
-                hata = _hata_metni(e)
+        govde = {"systemInstruction": {"parts": [{"text": TALIMAT + "\nSONUÇ: " + json.dumps(baglam, ensure_ascii=False)}]},
+                 "contents": [{"role": rol, "parts": [{"text": metin[:800]}]}
+                              for q, c in list(gecmis)[-4:] for rol, metin in (("user", q), ("model", c))]
+                 + [{"role": "user", "parts": [{"text": soru[:500]}]}]}
+        metin, hata = gemini_iste(govde, anahtar)
+        if metin:
+            return metin, True, None
     return yerel_cevap(soru, baglam), False, hata

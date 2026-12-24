@@ -44,6 +44,14 @@ class UygulamaTest(unittest.TestCase):
         at.button(key="karar_ver").click().run()
         self.assertEqual(at.session_state["s"]["ozel"].model_karari, "Manuel İnceleme")
 
+    def test_asistan_sorusu_ve_karne_hata_vermez(self):
+        at = AppTest.from_file(APP, default_timeout=180).run()
+        at.button(key="karar_ver").click().run()
+        at.chat_input[0].set_value("neden?").run()
+        [b for b in at.button if "Karnemi" in b.label][0].click().run()
+        self.assertEqual([e.message for e in at.exception], [])
+        self.assertEqual(len(at.chat_message), 2)
+
     def test_varsayilan_turkiye_hedef_orani_ve_esik(self):
         at = AppTest.from_file(APP, default_timeout=180).run()
         self.assertIn("BDDK takip oranı", at.selectbox[1].options[0])
