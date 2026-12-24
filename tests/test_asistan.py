@@ -8,6 +8,8 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 import asistan  # noqa: E402
+import pandas as pd  # noqa: E402
+import senaryo_sorusu  # noqa: E402
 
 B = {"risk": 18.0, "karar": "Manuel İnceleme", "nedenler": "Gecikme riski artırıyor.", "ozel_durumlar": [], "gorevler": ["Zamanında ödeyin"]}
 
@@ -43,6 +45,18 @@ class AsistanTest(unittest.TestCase):
             asistan.cevapla("peki ya 24 ay?", b, "x", gecmis=[("soru", "cevap")])
         govde = json.loads(cagri.call_args.args[0].data)
         self.assertEqual([c["role"] for c in govde["contents"]], ["user", "model", "user"])
+
+    def test_senaryo_yonu_ve_sayilar(self):
+        g = pd.DataFrame([{"gecikme_sayisi": 2, "en_uzun_gecikme": 2, "son_ay_gecikme": 1,
+                           "limit_kullanim_orani": 0.5, "odeme_orani": 0.3, "yas": 30}])
+        c = lambda q: senaryo_sorusu.cozumle(q, g, 50000, 15000)
+        self.assertEqual(c("3 ay gecikirsem ne olur?")[1]["gecikme_sayisi"], 5)
+        self.assertEqual(c("zamanında ödemezsem ne olur?")[1]["son_ay_gecikme"], 1)
+        self.assertEqual(c("6 ay zamanında ödersem?")[1]["gecikme_sayisi"], 0)
+        self.assertAlmostEqual(c("8,5 bin ödersem?")[1]["odeme_orani"], 8500 / 15000)
+        self.assertEqual(c("borcumun yarısını ödersem?")[1]["odeme_orani"], 0.5)
+        self.assertEqual(c("borcumu 5000 azaltırsam?")[1]["limit_kullanim_orani"], 0.2)
+        self.assertIsNone(c("100 bin TL borç alsam?"))
 
 
 if __name__ == "__main__":

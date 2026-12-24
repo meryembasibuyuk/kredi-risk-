@@ -640,12 +640,23 @@ with t_asistan:
             st.session_state["sohbet"] = []
         basit = st.toggle("🧒 Basit anlat", key="basit_anlat", help="Yapay zekâ cevapları terimsiz ve kısa olur.")
         st.caption("İpucu: *\"Her ay 8000 TL ödersem ne olur?\"* ya da *\"6 ay zamanında ödersem?\"* diye sorabilirsiniz.")
+        kutu = st.container(height=420)  # mesajlar üstte, yazma alanı altında
+        with kutu:
+            if not st.session_state["sohbet"]:
+                st.chat_message("assistant").write("Merhaba! Sonucunuzu anlatabilir ya da \"ya şöyle yaparsam?\" senaryolarını hesaplayabilirim.")
+            for q, c in st.session_state["sohbet"]:
+                st.chat_message("user").write(q)
+                st.chat_message("assistant").markdown(c)
         hazir = None
         for sutun, ornek in zip(st.columns(3), ("Neden bu sonuç çıktı?", "Riskimi nasıl düşürürüm?", "Ne kadar kredi alabilirim?")):
             if sutun.button(ornek, width="stretch"):
                 hazir = ornek
         soru = st.chat_input("Sonucunuzla ilgili bir soru yazın", max_chars=500) or hazir
         if soru:
+            with kutu:
+                st.chat_message("user").write(soru)
+                bekleme = st.empty()
+                bekleme.caption("⏳ Yanıt hazırlanıyor...")
             secenekler = bank_matching.kredi_secenekleri(
                 risk_olasiligi=s["risk"], karar=s["ozel"].nihai_karar, yas=int(s["yas"]),
                 aylik_gelir=float(s["aylik_gelir"]), mevcut_aylik_borc_odemesi=float(s["mevcut_borc"]),
@@ -684,10 +695,12 @@ with t_asistan:
             st.session_state["yz_sayisi"] = hak + int(yz)
             if hata:
                 cevap += f"\n\n_Yapay zekâya ulaşılamadı ({hata}); hazır cevap gösteriliyor._"
+            elif anahtar and hak >= 15 and not senaryo:
+                cevap += "\n\n_Bu oturumdaki yapay zekâ soru hakkı doldu; hazır cevap gösteriliyor._"
             st.session_state["sohbet"].append((soru, cevap))
-        for q, c in st.session_state["sohbet"]:
-            st.chat_message("user").write(q)
-            st.chat_message("assistant").markdown(c)
+            bekleme.empty()
+            with kutu:
+                st.chat_message("assistant").markdown(cevap)
         if st.session_state["sohbet"]:
             st.button("🗑️ Sohbeti temizle", on_click=lambda: st.session_state.update(sohbet=[]))
             st.download_button("💾 Sohbeti indir", "\n\n".join(f"Soru: {q}\nCevap: {c}" for q, c in st.session_state["sohbet"]),

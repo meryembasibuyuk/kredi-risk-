@@ -27,6 +27,13 @@ TALIMAT = (
 )
 
 _KONULAR = [
+    (("merhaba", "selam", "günaydın", "iyi akşam"), "Merhaba! Sonucunuzun nedenini, riski nasıl düşüreceğinizi ya da \"6 ay zamanında ödersem?\" gibi senaryoları sorabilirsiniz."),
+    (("teşekkür", "sağ ol", "sağol"), "Rica ederim. Başka bir senaryo denemek isterseniz yazın."),
+    (("findeks",), "Findeks notu, geçmiş ödeme davranışınızı özetleyen 1-1900 arası bir puandır. Risk modeli bu notu kullanmaz; yalnızca banka ön uygunluğunda dikkate alınır."),
+    (("limit kullan",), "Limit kullanım oranı, kart borcunuzun toplam limitinize bölümüdür. Model bunu riski belirleyen bilgilerden biri olarak kullanır."),
+    (("güvenilir", "doğru mu", "emin"), "Bu bir akademik prototiptir: model 2005 Tayvan kredi kartı verisiyle eğitildi ve Türkiye'ye uyarlandı. Sonuç gerçek bir banka kararı değildir."),
+    (("onaylanır", "onay çıkar", "verirler"), "sonuc"),
+    (("nasıl hesapla", "nasıl çalış"), "Model; gecikme geçmişi, limit kullanımı, ödeme oranı ve yaştan temerrüt olasılığını hesaplar. Bu olasılık eşiklerle karşılaştırılıp karar önerisine çevrilir."),
     (("alabil", "ne kadar kredi"), "secenek"),
     (("shap",), "SHAP, her bilginin riskinizi tipik bir müşteriye göre ne kadar artırdığını ya da azalttığını gösterir."),
     (("neden", "niye", "sebep"), "nedenler"),
@@ -58,7 +65,8 @@ def yerel_cevap(soru: str, baglam: dict) -> str:
         if cevap == "sonuc":
             return f"Temerrüt riskiniz yaklaşık %{baglam['risk']}, karar önerisi: **{baglam['karar']}**. Bu gerçek bir banka kararı değildir."
         return cevap
-    return "Bunu yanıtlayamıyorum. Sonucunuzun nedenini, ne yapabileceğinizi, veri kaynağını ya da bankaları sorabilirsiniz."
+    return ("Bu soruya hazır bir cevabım yok. Şunları deneyebilirsiniz:\n\n- Neden bu sonuç çıktı?\n- Riskimi nasıl düşürürüm?\n"
+            "- 3 ay gecikirsem ne olur?\n- Borcumun yarısını ödersem?")
 
 
 def _gemini(soru: str, baglam: dict, anahtar: str, model: str, gecmis=()) -> str:
