@@ -69,6 +69,10 @@ st.markdown("""
 .serit span {display: block; height: 100%; background: #2F6DB5;}
 .etki {display: grid; grid-template-columns: minmax(7rem, 11rem) 1fr 3.2rem; gap: .6rem; align-items: center; margin: .35rem 0; font-size: .86rem;}
 .etki b {text-align: right; font-variant-numeric: tabular-nums;}
+.akis {display: flex; flex-wrap: wrap; gap: .5rem; margin: .4rem 0 1rem 0;}
+.akis div {flex: 1 1 9rem; padding: .7rem .8rem; border-radius: 10px; border: 1px solid rgba(47,109,181,.4);
+           background: rgba(47,109,181,.08); font-size: .82rem;}
+.akis b {display: block; font-size: .92rem; margin-bottom: .2rem;}
 .eksen {position: relative; height: 14px; background: rgba(128,128,128,.14); border-radius: 4px;}
 .eksen:after {content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: rgba(128,128,128,.8);}
 .eksen i {position: absolute; top: 0; bottom: 0; border-radius: 3px;}
@@ -816,6 +820,38 @@ with t3:
 
 # ------------------------------------------------------------------ Model hakkında
 with t4:
+    st.subheader("Sistem nasıl işliyor?")
+    adimlar = (("1 · Bilgiler", "Kart limiti, borç, ödeme, gecikme ve yaş; elle ya da ekstre görselinden."),
+               ("2 · Risk modeli", "Kalibre Random Forest temerrüt olasılığını hesaplar."),
+               ("3 · Türkiye uyarlaması", "Olasılık ve onay eşiği BDDK takip oranına göre ayarlanır."),
+               ("4 · Karar ve kurallar", "Onayla, İncele ya da Reddet; özel durumlar ayrıca denetlenir."),
+               ("5 · Açıklama", "SHAP nedenleri, kredi koçu, banka karşılaştırması ve asistan."))
+    st.markdown('<div class="akis">' + "".join(f"<div><b>{b}</b>{m}</div>" for b, m in adimlar) + "</div>",
+                unsafe_allow_html=True)
+
+    st.subheader("❓ Sık sorulan sorular")
+    sorular = {
+        "Neden Tayvan verisi kullanıldı?":
+            "Türkiye'de birey düzeyinde temerrüt bilgisi içeren, kamuya açık ve lisansı belli bir veri seti bulamadık; BDDK ve TBB "
+            "yalnızca toplu istatistik yayımlıyor. Model davranışı UCI verisinden (30.000 kayıt, 2005) öğrenir, risk düzeyi ve "
+            "onay eşiği BDDK takip oranına göre uyarlanır. Bu, davranış-temerrüt ilişkisinin Türkiye'de de benzer olduğu varsayımıdır.",
+        "Yapay zekâ kararı kendisi mi veriyor?":
+            "Hayır. Riski ve senaryo rakamlarını kendi eğittiğimiz model hesaplar. Büyük dil modeli (Gemini) yalnızca sonucu "
+            "anlatmak, kredi karnesi yazmak ve ekstre görselini okumak için kullanılır; okunan tutarları kullanıcı onaylar.",
+        "Neden Random Forest?":
+            "XGBoost ile başarımı neredeyse aynı (ROC-AUC 0.769 ve 0.770) ve ikisi de Lojistik Regresyon'dan (0.752) iyi. "
+            "Kalibre edilmiş Random Forest'ın verdiği olasılıklar gerçek temerrüt oranlarına yakın.",
+        "Model cinsiyete göre ayrım yapıyor mu?":
+            "Cinsiyet, eğitim ve medeni durum modele girdi olarak verilmez; yaş verilir. Grup bazında sonuçlar "
+            "**⚙️ Diğer → Adalet** sekmesindedir. Girdi olmaması tek başına ayrım olmadığını kanıtlamaz.",
+        "Gerçek bir bankada kullanılabilir mi?":
+            "Bu hâliyle hayır. Güncel ve Türkiye'ye ait veriyle yeniden eğitilmesi, doğrulanması ve yasal incelemeden geçmesi gerekir. "
+            "Akademik bir karar destek prototipidir.",
+    }
+    for soru_m, cevap_m in sorular.items():
+        with st.expander(soru_m):
+            st.markdown(cevap_m)
+
     st.subheader("Model nasıl çalışıyor?")
     st.write(
         "Model, kart limitinizin ne kadarını kullandığınız, ekstre borcunuzdan ne kadarını ödediğiniz ve ne kadar geciktiğiniz gibi "
