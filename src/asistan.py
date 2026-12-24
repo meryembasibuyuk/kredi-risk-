@@ -14,7 +14,10 @@ MODELLER = ("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"
 ADRES = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
 
 TALIMAT = (
-    "Sen akademik bir kredi riski prototipinin Türkçe asistanısın. Yalnızca aşağıdaki SONUÇ bilgisine ve genel "
+    "Sen akademik bir kredi riski prototipinin Türkçe asistanısın. Gecikme ve oran rakamlarını SONUÇ içindeki "
+    "'girdiler' alanından aynen al. Takip sorularında önceki konuşmayı dikkate al. Kredi tutarı sorulursa yalnızca "
+    "'kredi_secenekleri' listesini kullan; liste boşsa seçenek hesaplanamadığını söyle. "
+    "Yalnızca aşağıdaki SONUÇ bilgisine ve genel "
     "finansal okuryazarlık bilgisine dayanarak kısa, sade ve samimi cevap ver (en fazla 4 cümle). Doğrudan soruyu "
     "yanıtla. Sayı uydurma. Onay sözü verme, yatırım tavsiyesi verme. Model 2005 Tayvan kredi kartı verisiyle "
     "eğitildi ve Türkiye'ye uyarlandı; bunu ve 'gerçek banka kararı değildir' uyarısını yalnızca veri, güvenilirlik "
@@ -22,6 +25,7 @@ TALIMAT = (
 )
 
 _KONULAR = [
+    (("alabil", "ne kadar kredi"), "secenek"),
     (("shap",), "SHAP, her bilginin riskinizi tipik bir müşteriye göre ne kadar artırdığını ya da azalttığını gösterir."),
     (("neden", "niye", "sebep"), "nedenler"),
     (("ne yap", "nasıl", "düşür", "iyileştir", "onay al", "görev"), "gorevler"),
@@ -37,6 +41,12 @@ def yerel_cevap(soru: str, baglam: dict) -> str:
     for anahtarlar, cevap in _KONULAR:
         if not any(a in q for a in anahtarlar):
             continue
+        if cevap == "secenek":
+            liste = baglam.get("kredi_secenekleri")
+            if not liste:
+                return "Mevcut bilgilerle bir kredi tutarı seçeneği hesaplanamadı."
+            return "Yaklaşık üst sınırlar (banka onayı değildir):\n\n" + "\n".join(
+                f"- {x['Vade (ay)']} ay: en fazla {x['En fazla tutar (TL)']:,} TL".replace(",", ".") for x in liste)
         if cevap == "nedenler":
             return baglam["nedenler"] + "".join(f"\n\nÖzel durum: {d}" for d in baglam["ozel_durumlar"])
         if cevap == "gorevler":
@@ -49,9 +59,11 @@ def yerel_cevap(soru: str, baglam: dict) -> str:
     return "Bunu yanıtlayamıyorum. Sonucunuzun nedenini, ne yapabileceğinizi, veri kaynağını ya da bankaları sorabilirsiniz."
 
 
-def _gemini(soru: str, baglam: dict, anahtar: str, model: str) -> str:
+def _gemini(soru: str, baglam: dict, anahtar: str, model: str, gecmis=()) -> str:
     govde = {"systemInstruction": {"parts": [{"text": TALIMAT + "\nSONUÇ: " + json.dumps(baglam, ensure_ascii=False)}]},
-             "contents": [{"role": "user", "parts": [{"text": soru[:500]}]}]}
+             "contents": [{"role": rol, "parts": [{"text": metin[:800]}]}
+                          for q, c in list(gecmis)[-4:] for rol, metin in (("user", q), ("model", c))]
+             + [{"role": "user", "parts": [{"text": soru[:500]}]}]}
     istek = urllib.request.Request(ADRES.format(model), data=json.dumps(govde).encode("utf-8"),
                                    headers={"Content-Type": "application/json", "x-goog-api-key": anahtar})
     with urllib.request.urlopen(istek, timeout=20) as yanit:
@@ -70,13 +82,13 @@ def _hata_metni(hata: Exception) -> str:
     return f"HTTP {hata.code} {neden}"
 
 
-def cevapla(soru: str, baglam: dict, anahtar: str | None = None) -> tuple[str, bool, str | None]:
+def cevapla(soru: str, baglam: dict, anahtar: str | None = None, gecmis=()) -> tuple[str, bool, str | None]:
     """(cevap, yapay zekâ modeli mi üretti, model çağrısı hatası) döndürür."""
     hata = None
     if anahtar:
         for model in MODELLER:
             try:
-                metin = _gemini(soru, baglam, anahtar.strip(), model)
+                metin = _gemini(soru, baglam, anahtar.strip(), model, gecmis)
                 if metin:
                     return metin, True, None
                 hata = "boş yanıt"

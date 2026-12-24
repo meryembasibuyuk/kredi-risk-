@@ -627,7 +627,7 @@ with t_asistan:
     else:
         anahtar = gemini_anahtari()
         if anahtar:
-            st.caption("Sorunuz ve sonuç özetiniz Google Gemini'ye gönderilir. Ad, kimlik ya da hesap bilgisi yazmayın. "
+            st.caption("Sorunuz, son mesajlarınız, sonuç özetiniz ve kredi seçenekleriniz Google Gemini'ye gönderilir. Ad, kimlik ya da hesap bilgisi yazmayın. "
                        "Cevaplar hatalı olabilir.")
         else:
             st.caption("Hazır cevap modu: sonucunuz hakkındaki temel soruları yanıtlar.")
@@ -638,17 +638,24 @@ with t_asistan:
             st.session_state["sohbet_kimlik"] = kimlik
             st.session_state["sohbet"] = []
         hazir = None
-        for sutun, ornek in zip(st.columns(3), ("Neden bu sonuç çıktı?", "Riskimi nasıl düşürürüm?", "SHAP nedir?")):
+        for sutun, ornek in zip(st.columns(3), ("Neden bu sonuç çıktı?", "Riskimi nasıl düşürürüm?", "Ne kadar kredi alabilirim?")):
             if sutun.button(ornek, width="stretch"):
                 hazir = ornek
         soru = st.chat_input("Sonucunuzla ilgili bir soru yazın", max_chars=500) or hazir
         if soru:
+            secenekler = bank_matching.kredi_secenekleri(
+                risk_olasiligi=s["risk"], karar=s["ozel"].nihai_karar, yas=int(s["yas"]),
+                aylik_gelir=float(s["aylik_gelir"]), mevcut_aylik_borc_odemesi=float(s["mevcut_borc"]),
+                gelir_belgesi_var=s["gelir_belgesi"], findeks_notu=int(s["findeks"]) if s["findeks"] > 0 else None)
             baglam = {"risk": round(s["risk"] * 100, 1), "karar": s["ozel"].nihai_karar,
+                      "girdiler": {k: round(float(v), 2) for k, v in girdi.iloc[0].items()},
+                      "kredi_secenekleri": secenekler.to_dict("records"),
                       "nedenler": aciklama_metni(shap_hesapla(kimlik[0]), girdi),
                       "ozel_durumlar": [f"{d.ad}: {d.aciklama}" for d in s["ozel"].durumlar],
                       "gorevler": [g.baslik for g in koc.gorevler(model, girdi, s["kart_limiti"], duzelt)]}
             hak = st.session_state.get("yz_sayisi", 0)  # herkese açık demoda kota tükenmesin
-            cevap, yz, hata = asistan.cevapla(soru, baglam, anahtar if hak < 15 else None)
+            cevap, yz, hata = asistan.cevapla(soru, baglam, anahtar if hak < 15 else None,
+                                             gecmis=[(q, c) for q, c in st.session_state["sohbet"]])
             st.session_state["yz_sayisi"] = hak + int(yz)
             if hata:
                 cevap += f"\n\n_Yapay zekâya ulaşılamadı ({hata}); hazır cevap gösteriliyor._"
@@ -656,6 +663,8 @@ with t_asistan:
         for q, c in st.session_state["sohbet"]:
             st.chat_message("user").write(q)
             st.chat_message("assistant").markdown(c)
+        if st.session_state["sohbet"]:
+            st.button("🗑️ Sohbeti temizle", on_click=lambda: st.session_state.update(sohbet=[]))
 
 # ------------------------------------------------------------------ Toplu tahmin
 with t3:

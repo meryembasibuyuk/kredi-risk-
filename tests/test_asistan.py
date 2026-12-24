@@ -35,6 +35,15 @@ class AsistanTest(unittest.TestCase):
             self.assertEqual(asistan.cevapla("selam", B, "x"), ("Tamam", True, None))
         self.assertIn(asistan.MODELLER[2], cagri.call_args.args[0].full_url)
 
+    def test_kredi_tutari_ve_sohbet_gecmisi(self):
+        b = dict(B, kredi_secenekleri=[{"Vade (ay)": 12, "En fazla tutar (TL)": 125000}])
+        self.assertIn("125.000 TL", asistan.cevapla("Ne kadar kredi alabilirim?", b)[0])
+        yanit = io.BytesIO(json.dumps({"candidates": [{"content": {"parts": [{"text": "ok"}]}}]}).encode())
+        with mock.patch("urllib.request.urlopen", return_value=yanit) as cagri:
+            asistan.cevapla("peki ya 24 ay?", b, "x", gecmis=[("soru", "cevap")])
+        govde = json.loads(cagri.call_args.args[0].data)
+        self.assertEqual([c["role"] for c in govde["contents"]], ["user", "model", "user"])
+
 
 if __name__ == "__main__":
     unittest.main()
