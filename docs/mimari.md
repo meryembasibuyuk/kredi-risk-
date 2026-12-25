@@ -41,5 +41,6 @@ flowchart LR
 ## Bilinen sınırlar
 
 - Model 2005 Tayvan verisiyle eğitildi; Türkiye'de doğrulanmadı.
+- Model ağırlıklı olarak gecikme geçmişine dayanır: gecikmesi olmayanlarda temerrütleri büyük ölçüde kaçırır (🔍 Model → hata analizi).
 - API'de kimlik doğrulama ve istek sınırlaması yok.
 - Kullanıcı veritabanı yerel SQLite; bulut demosunda yeniden başlatmada silinebilir.

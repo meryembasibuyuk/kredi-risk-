@@ -14,6 +14,7 @@ import analiz  # noqa: E402
 import asistan  # noqa: E402
 import bank_matching  # noqa: E402
 import gorsel  # noqa: E402
+import hata_analizi  # noqa: E402
 import koc  # noqa: E402
 import senaryo_sorusu  # noqa: E402
 import turkiye_kurallari  # noqa: E402
@@ -1017,6 +1018,19 @@ with t4:
         st.dataframe(bolge.style.format("{:.1%}"))
         st.caption(f"Eşikler: Onayla < {ESIK_ONAY:.2f}, Reddet ≥ {ESIK_RED:.2f}. Eşik, eğitim verisinde 5 katlı çapraz doğrulamayla ve "
                    f"{meta['maliyetler']['yanlis_onay']}:{meta['maliyetler']['yanlis_ret']} maliyet varsayımıyla seçilmiştir.")
+
+    st.subheader("Model nerede yanılıyor? (hata analizi)")
+    y_test = df_test[analiz.HEDEF]
+    st.dataframe(hata_analizi.karisiklik(y_test, p_test, ESIK_ONAY))
+    ht = hata_analizi.grup_tablosu(y_test, p_test, X_test["gecikme_sayisi"], ESIK_ONAY)
+    st.dataframe(ht.style.format({s_: "{:.0%}" for s_ in ("Temerrüt oranı", "Yakalanan temerrüt", "Yanlış alarm")}),
+                 hide_index=True)
+    yok, var = ht.iloc[1], ht.iloc[2]
+    st.warning(f"**En önemli zayıflık:** model büyük ölçüde gecikme geçmişine bakıyor. Gecikmesi olmayanlarda temerrütlerin "
+               f"yalnızca %{yok['Yakalanan temerrüt'] * 100:.0f}'ini yakalıyor; gecikmesi olanlarda ise ödeyenlerin "
+               f"%{var['Yanlış alarm'] * 100:.0f}'ine yanlış alarm veriyor. İyileştirme için gelir, borçluluk ve daha uzun "
+               "ödeme geçmişi gibi ek veriler gerekir.")
+    st.caption(f"Test verisi, onay eşiği {ESIK_ONAY:.2f} (Tayvan ölçeği). 'Riskli' = otomatik onay almayan.")
 
     st.subheader("Model ne zaman emin değil? (güven katmanı)")
     guven_png = os.path.join(KOK, "reports", "guven_analizi.png")
