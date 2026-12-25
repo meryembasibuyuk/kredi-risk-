@@ -77,12 +77,12 @@ def test_ozel_kural_karar_degistirince_risk_dusuk_demez():
     assert "Her bilgi riskinizi" in metin
 
 
-def test_oyun_ve_odeme_plani():
+def test_uc_kredi_turu_hesaplanir():
     at = AppTest.from_file(APP, default_timeout=120).run()
-    at.button(key="oyun_oder").click().run()
-    assert not at.exception
-    assert "bu müşteri" in _tum_metin(at)
-    at.button(key="oyun_yeni").click().run()
-    at.button(key="karar_ver").click().run()
-    assert not at.exception
-    assert at.selectbox(key="plan_banka")
+    for tur in ("İhtiyaç", "Konut", "Taşıt"):
+        at.session_state["kredi_turu"] = tur
+        at.run()
+        assert not at.exception
+        assert "Aylık taksit" in [m.label for m in at.metric]
+    at.number_input(key="tutar_Taşıt").set_value(800_000).run()
+    assert any("En fazla" in e.value for e in at.error)

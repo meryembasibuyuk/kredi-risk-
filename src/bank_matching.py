@@ -77,16 +77,17 @@ def taksit_hesapla(tutar: float, aylik_faiz_yuzde: float, vade_ay: int) -> float
     return tutar * r / (1 - (1 + r) ** (-vade_ay))
 
 
-def odeme_plani(tutar: float, aylik_faiz_yuzde: float, vade_ay: int) -> pd.DataFrame:
+def odeme_plani(tutar: float, aylik_faiz_yuzde: float, vade_ay: int,
+                vergi_carpani: float = VERGI_CARPANI) -> pd.DataFrame:
     """Eşit taksitli kredinin ay ay dökümü; KKDF ve BSMV dahil, masraf ve sigorta hariç."""
-    oran = aylik_faiz_yuzde * VERGI_CARPANI
+    oran = aylik_faiz_yuzde * vergi_carpani
     taksit = taksit_hesapla(tutar, oran, vade_ay)
     kalan, satirlar = float(tutar), []
     for ay in range(1, vade_ay + 1):
         maliyet = kalan * oran / 100.0
         anapara = kalan if ay == vade_ay else taksit - maliyet
         kalan -= anapara
-        faiz = maliyet / VERGI_CARPANI
+        faiz = maliyet / vergi_carpani
         satirlar.append({"Ay": ay, "Taksit (TL)": round(anapara + maliyet, 2), "Faiz (TL)": round(faiz, 2),
                          "Vergi (TL)": round(maliyet - faiz, 2), "Anapara (TL)": round(anapara, 2),
                          "Kalan borç (TL)": round(abs(kalan), 2)})

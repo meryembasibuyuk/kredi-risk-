@@ -59,6 +59,16 @@ Resmi kaynakla karşılaştırılanlar (25 Aralık 2026):
 | Kart limiti: ilk yıl gelirin 2, sonra 4 katı | https://indigodergisi.com/2026/12/kredi-karti-limitleri-gelir/ |
 | İhtiyaç kredisinde KKDF %15 + BSMV %15 (kartta da aynı varsayıldı) | https://www.kredikolay.net/blog/bsmv-iadesi-alinir-mi |
 
+### Konut ve taşıt kredisi (25 Aralık 2026)
+
+| Veri | Kaynak |
+|---|---|
+| Konut ve taşıt kredi/değer oranları, taşıt vadeleri (ikincil kaynak, resmi metinle teyit edilmeli) | https://bankaci.app/tr/yasal-sinirlar |
+| Konut faizleri (1.000.000 TL, 120 ay) | https://www.doviz.com/kredi-karsilastirma/konut-kredisi |
+| Taşıt faizleri (200.000 TL, 24 ay; sayfada kontrol tarihi yok) | https://www.enuygunfinans.com/kredi/tasit/karsilastir/24-ay-vade-ile-200000-tl/ |
+
+Model yalnızca kredi kartı davranışından eğitildiği için konut ve taşıt kredisinde onay tahmini yapılmaz; yalnızca hesaplama gösterilir.
+
 ## 3. Sentetik / örnek veri
 
 `data/external/ornek_profiller.csv` içindeki kişiler **sentetiktir**, gerçek kişileri
