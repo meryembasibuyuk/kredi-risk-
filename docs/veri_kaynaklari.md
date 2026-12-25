@@ -38,7 +38,18 @@ BDDK ve TBB Risk Merkezi yalnızca toplu (agregat) istatistik yayımlar. Bu nede
 **temerrüt düzeyi ve karar eşikleri** ise güncel BDDK takip oranına göre Türkiye'ye uyarlanır (bkz. `docs/model_notlari.md`).
 Birey bazlı Türkiye verisi (ör. bir bankadan anonimleştirilmiş veri) sağlanırsa model doğrudan o veriyle yeniden eğitilmelidir.
 
-### Kredi ve kart kuralları (24 Aralık 2026'da haber kaynaklarından; resmi metinle teyit edilmeli)
+### Kredi ve kart kuralları (24-25 Aralık 2026)
+
+Resmi kaynakla karşılaştırılanlar (25 Aralık 2026):
+
+| Kural | Resmi kaynak |
+|---|---|
+| Vade sınırları (17.12.2026) | https://www.bddk.org.tr/Duyuru/EkGetir/4326?ekId=952 |
+| Asgari ödeme oranları (Karar 11605, 19.11.2026) | https://www.bddk.org.tr/Mevzuat/DokumanGetir/1353 |
+| Kart azami faiz oranları | https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Istatistikler/Bankacilik+Verileri/Kredi_Karti_Islemlerinde_Uygulanacak_Azami_Faiz_Oranlari ; yeni dilimler: https://www.aa.com.tr/tr/ekonomi/tcmbden-kredi-karti-azami-faiz-oranlari-finansal-tuketici-ve-ticari-musterilere-uygulanan-ucretlere-iliskin-duzenleme/4163257 |
+| Gelire göre limit uygulaması (Karar 11628, 24.12.2026) | https://www.bddk.org.tr/Mevzuat/DokumanGetir/1364 |
+
+İlk kullanılan kaynaklar (vergi oranları yalnızca ikincil kaynaktan):
 
 | Kural | Kaynak |
 |---|---|

@@ -5,17 +5,19 @@
     uvicorn api.main:app --reload
 Etkileşimli doküman: http://127.0.0.1:8000/docs
 
-Akademik prototiptir; kimlik doğrulama ve istek sınırlaması yoktur, internete bu hâliyle açılmamalıdır.
+API_ANAHTARI ortam değişkeni tanımlanırsa /tahmin isteği aynı değeri X-API-Key başlığında ister.
+Akademik prototiptir; istek sınırlaması yoktur, internete bu hâliyle açılmamalıdır.
 """
 from __future__ import annotations
 
 import os
+import secrets
 import sys
 from functools import lru_cache
 
 import joblib
 import numpy as np
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
 KOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -73,12 +75,18 @@ def kaynaklar():
     return joblib.load(MODEL_YOLU), oransal_ozellikler(analiz.test_verisi()), hedef, esikler
 
 
+def anahtar_denetle(x_api_key: str = Header("")) -> None:
+    beklenen = os.environ.get("API_ANAHTARI")
+    if beklenen and not secrets.compare_digest(x_api_key.encode(), beklenen.encode()):
+        raise HTTPException(status_code=401, detail="Geçersiz ya da eksik API anahtarı")
+
+
 @app.get("/saglik")
 def saglik() -> dict:
     return {"durum": "calisiyor"}
 
 
-@app.post("/tahmin", response_model=Sonuc)
+@app.post("/tahmin", response_model=Sonuc, dependencies=[Depends(anahtar_denetle)])
 def tahmin(b: Basvuru) -> Sonuc:
     model, referans, hedef, (esik_onay, esik_red) = kaynaklar()
 

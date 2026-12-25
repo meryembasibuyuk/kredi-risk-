@@ -470,15 +470,17 @@ with t1:
                 st.error(f"Ayda ödediğiniz {tl(s['ort_odeme'])}, asgari tutarın altında. Gecikme faizi işler ve kartınıza "
                          "kısıtlama gelebilir.")
             if limit > turkiye_kurallari.limit_tavani(gelir):
-                st.warning("Toplam kart limitiniz gelirinizin 4 katını aşıyor; bankalar limiti bu sınıra indirebilir.")
+                st.info("Toplam kart limitiniz gelirinizin 4 katını aşıyor. BDDK'nın 24.12.2026 tarihli kararıyla gelir doğrulama "
+                        "altyapısı 01.07.2027'ye kadar kurulacak; o tarihe kadar bir bankadaki 400.000 TL'ye kadar limitlerde "
+                        "önceki uygulama sürebilir.")
             if borc > 0:
                 asgari = turkiye_kurallari.asgari_odeme_senaryosu(borc, limit)
                 st.markdown(f"**Yalnızca asgariyi öderseniz** (yeni harcama olmadan) 12 ay sonunda **{tl(asgari['Faiz ve vergi (TL)'].sum())}** "
                             f"faiz ve vergi ödemiş olursunuz; borcunuz yine **{tl(asgari['Kalan borç (TL)'].iloc[-1])}** kalır.")
                 st.line_chart(asgari, x="Ay", y="Kalan borç (TL)")
             st.caption("Asgari ödeme: BDDK, 19.11.2026. Azami faiz: TCMB tavanı (banka daha düşük uygulayabilir); KKDF ve BSMV ayrıca "
-                       "eklenir. Limit tavanı tüm bankalardaki kartların toplamı içindir (ilk yıl 2 kat). Haber kaynaklarından "
-                       "alındı, resmi metinle teyit edilmeli. Hesap yaklaşıktır.")
+                       "eklenir. Limit tavanı tüm bankalardaki kartların toplamı içindir (ilk yıl 2 kat). Asgari ödeme, faiz ve vade "
+                       "25 Aralık 2026'da resmi BDDK/TCMB sayfalarıyla karşılaştırıldı; vergi oranları ikincil kaynaktandır. Hesap yaklaşıktır.")
 
         basvuru = [("Toplam kart limiti", tl(s["kart_limiti"])), ("Ort. aylık ekstre borcu", tl(s["ort_borc"])),
                    ("Aylık net gelir", tl(s["aylik_gelir"])), ("Mevcut aylık taksit", tl(s["mevcut_borc"])),

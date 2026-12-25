@@ -34,3 +34,9 @@ def test_unutulan_kucuk_borc_kurali_api_de_de_calisir():
 def test_tutarsiz_girdi_reddedilir():
     assert istemci.post("/tahmin", json=dict(ORNEK, en_uzun_gecikme=3)).status_code == 422
     assert istemci.post("/tahmin", json=dict(ORNEK, yas=10)).status_code == 422
+
+
+def test_anahtar_tanimliysa_istenir(monkeypatch):
+    monkeypatch.setenv("API_ANAHTARI", "deneme")
+    assert istemci.post("/tahmin", json=ORNEK).status_code == 401
+    assert istemci.post("/tahmin", json=ORNEK, headers={"X-API-Key": "deneme"}).status_code == 200
