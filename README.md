@@ -235,6 +235,17 @@ Model ve ham veri repoda hazırdır; ek bir adım gerekmez:
 streamlit run app/app.py
 ```
 
+## API
+
+Aynı model ve kurallar REST API olarak da çalışır (mobil uygulama için temel):
+
+```bash
+pip install -r requirements-api.txt
+uvicorn api.main:app --reload
+```
+
+`http://127.0.0.1:8000/docs` adresinden denenebilir. Mimari: [docs/mimari.md](docs/mimari.md).
+
 ## Proje Geliştirme Durumu
 
 - [x] GitHub repository oluşturulması
