@@ -668,7 +668,7 @@ with t2:
                         st.write("- " + n)
 
         st.caption(
-            "Referans faizler ikincil bir karşılaştırma sitesinden alınmış, tarihli (Kasım-Aralık 2026) ve günlük değişen "
+            "Referans faizler ikincil bir karşılaştırma sitesinden alınmış, tarihli (25 Aralık 2026, 50.000 TL / 24 ay) ve günlük değişen "
             "değerlerdir; aylık oldukları varsayılmıştır. Taksitlere KKDF ve BSMV eklenmiştir; masraf ve sigorta dahil değildir. "
             "Azami tutar yalnızca taksit/gelir sınırına göre hesaplanır; bankanın vereceği limit farklı olabilir."
         )

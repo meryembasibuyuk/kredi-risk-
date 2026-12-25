@@ -64,9 +64,11 @@ class BankMatchingTest(unittest.TestCase):
         self.assertTrue(all(x.uygulanan_vade_ay == 24 for x in s))
 
     def test_eksik_faiz_ortanca(self):
+        eksik = self.bankalar.copy()
+        eksik.loc[eksik["banka"] == "Garanti BBVA", "referans_faiz_yuzde"] = float("nan")
         s = {x.banka: x for x in bm.degerlendir(0.05, "Onayla", 30, 100000, 20000, 12,
-                                               bankalar=self.bankalar, vade_tablosu=self.vt)}
-        self.assertAlmostEqual(s["Garanti BBVA"].faiz_yuzde, self.bankalar["referans_faiz_yuzde"].dropna().median())
+                                               bankalar=eksik, vade_tablosu=self.vt)}
+        self.assertAlmostEqual(s["Garanti BBVA"].faiz_yuzde, eksik["referans_faiz_yuzde"].dropna().median())
 
     def test_siralama(self):
         s = bm.degerlendir(0.05, "Onayla", 30, 100000, 20000, 12, bankalar=self.bankalar, vade_tablosu=self.vt)

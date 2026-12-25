@@ -62,6 +62,6 @@ Ham veri değiştirilmez. İşlenmiş veriler `data/processed/` altına yazılı
 - Bankaların onay kriterleri ve risk iştahı kamuya açık değildir. Modül onay tahmini değil, **ön değerlendirmedir**.
 - Bankaların çoğu asgari gelir ve borç/gelir eşiği yayımlamaz. Yalnızca yaş (18), belgelenmiş gelir, azami vade ve
   (Akbank için) %50 taksit/gelir sınırı kaynaklıdır. Diğer bankalarda %50 referans değer kullanılır ve bu bir varsayımdır.
-- Referans faizler ikincil bir siteden alınmıştır (Kasım-Aralık 2026), aylık varsayılmıştır ve günlük değişir.
-- Yapı Kredi için kaynak sayfada kural metni okunamadı, Garanti BBVA için faiz alınamadı; eksik faiz yerine diğer bankaların ortancası kullanılır ve ekranda belirtilir.
+- Referans faizler 25 Aralık 2026'da doviz.com karşılaştırmasından (50.000 TL, 24 ay, standart ürün) alınmıştır: https://www.doviz.com/kredi-karsilastirma/ihtiyac-kredisi/50000-tl/24-ay . Aylık varsayılmıştır ve günlük değişir; başka tutar ve vadede farklı olabilir.
+- Yapı Kredi için kaynak sayfada kural metni okunamadı. Bir bankanın faizi eksikse diğerlerinin ortancası kullanılır ve ekranda belirtilir.
 - Şekerbank, Fibabanka, Anadolubank, Alternatif Bank ve katılım bankaları henüz eklenmedi.
