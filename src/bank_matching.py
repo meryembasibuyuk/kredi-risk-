@@ -9,8 +9,8 @@
 - Aynı kişi için ML riski bankadan bağımsızdır. Bankalar arasındaki fark, yayımlanan şartlardan
   (yaş, belge, azami vade, taksit/gelir sınırı) ve referans faiz oranından gelir.
 - Referans faizler ikincil bir karşılaştırma sitesinden alınmıştır, tarihlidir ve günlük değişir.
-  Oranların aylık olduğu varsayılmıştır (kaynakta ay/yıl belirtilmiyor). Masraf, BSMV/KKDF ve sigorta
-  hesaba katılmamıştır; gerçek taksit daha yüksek olabilir.
+  Oranların aylık olduğu varsayılmıştır (kaynakta ay/yıl belirtilmiyor). Taksitlere KKDF ve BSMV eklenir;
+  masraf ve sigorta hesaba katılmamıştır.
 """
 from __future__ import annotations
 
@@ -25,6 +25,8 @@ VADE_YOLU = os.path.join(KOK, "data", "external", "bddk_vade_kurallari.csv")
 FINDEKS_YOLU = os.path.join(KOK, "data", "external", "findeks_bantlari.csv")
 
 VARSAYILAN_MIN_YAS = 18
+# Bireysel kredi faizine eklenen vergiler: %15 KKDF + %15 BSMV.
+VERGI_CARPANI = 1.30
 # Yalnızca Akbank bu sınırı yayımlıyor; diğer bankalar için referans değer olarak kullanılır (varsayım).
 VARSAYILAN_TAKSIT_GELIR_ORANI = 0.50
 KARAR_IHTIMAL_HARITASI = {
@@ -53,7 +55,7 @@ def findeks_bandi(not_degeri: int | None, yol: str = FINDEKS_YOLU) -> str | None
 
 
 def azami_vade(tutar: float, vade_tablosu: pd.DataFrame) -> int:
-    """Tutara göre yasal azami vade (ay). Sınırlar: 125000 dahil 36, 250000 dahil 24, üstü 12."""
+    """Tutara göre yasal azami vade (ay). Sınırlar: 250000 dahil 36 ay, üstü 24 ay."""
     for _, r in vade_tablosu.sort_values("tutar_alt_tl").iterrows():
         ust = r["tutar_ust_tl"]
         if pd.isna(ust) or tutar <= ust:
@@ -76,15 +78,18 @@ def taksit_hesapla(tutar: float, aylik_faiz_yuzde: float, vade_ay: int) -> float
 
 
 def odeme_plani(tutar: float, aylik_faiz_yuzde: float, vade_ay: int) -> pd.DataFrame:
-    """Eşit taksitli kredinin ay ay faiz, anapara ve kalan borç dökümü (vergi ve masraf hariç)."""
-    taksit = taksit_hesapla(tutar, aylik_faiz_yuzde, vade_ay)
+    """Eşit taksitli kredinin ay ay dökümü; KKDF ve BSMV dahil, masraf ve sigorta hariç."""
+    oran = aylik_faiz_yuzde * VERGI_CARPANI
+    taksit = taksit_hesapla(tutar, oran, vade_ay)
     kalan, satirlar = float(tutar), []
     for ay in range(1, vade_ay + 1):
-        faiz = kalan * aylik_faiz_yuzde / 100.0
-        anapara = kalan if ay == vade_ay else taksit - faiz
+        maliyet = kalan * oran / 100.0
+        anapara = kalan if ay == vade_ay else taksit - maliyet
         kalan -= anapara
-        satirlar.append({"Ay": ay, "Taksit (TL)": round(anapara + faiz, 2), "Faiz (TL)": round(faiz, 2),
-                         "Anapara (TL)": round(anapara, 2), "Kalan borç (TL)": round(abs(kalan), 2)})
+        faiz = maliyet / VERGI_CARPANI
+        satirlar.append({"Ay": ay, "Taksit (TL)": round(anapara + maliyet, 2), "Faiz (TL)": round(faiz, 2),
+                         "Vergi (TL)": round(maliyet - faiz, 2), "Anapara (TL)": round(anapara, 2),
+                         "Kalan borç (TL)": round(abs(kalan), 2)})
     return pd.DataFrame(satirlar)
 
 
@@ -167,7 +172,7 @@ def degerlendir(
         else:
             faiz = float(b["referans_faiz_yuzde"])
 
-        taksit = taksit_hesapla(istenen_tutar, faiz, vade)
+        taksit = taksit_hesapla(istenen_tutar, faiz * VERGI_CARPANI, vade)
         toplam = taksit * vade
 
         oran = VARSAYILAN_TAKSIT_GELIR_ORANI if pd.isna(b["azami_taksit_gelir_orani"]) else float(b["azami_taksit_gelir_orani"])
@@ -181,7 +186,7 @@ def degerlendir(
             yuk = (mevcut_aylik_borc_odemesi + taksit) / aylik_gelir
 
         taksit_siniri = max(0.0, oran * aylik_gelir - mevcut_aylik_borc_odemesi)
-        az_tutar = azami_tutar(taksit_siniri, faiz, vade, vade_tablosu)
+        az_tutar = azami_tutar(taksit_siniri, faiz * VERGI_CARPANI, vade, vade_tablosu)
 
         if nedenler:
             ihtimal = "Uygun değil"
@@ -229,6 +234,6 @@ def kredi_secenekleri(vadeler=(3, 6, 12, 24, 36), **basvuru) -> pd.DataFrame:
         if tutar < 1000:
             continue
         satirlar.append({"Vade (ay)": vade, "En fazla tutar (TL)": tutar, "Banka": en_iyi.banka,
-                         "Aylık taksit (TL)": round(taksit_hesapla(tutar, en_iyi.faiz_yuzde, vade)),
-                         "Toplam geri ödeme (TL)": round(taksit_hesapla(tutar, en_iyi.faiz_yuzde, vade) * vade)})
+                         "Aylık taksit (TL)": round(taksit_hesapla(tutar, en_iyi.faiz_yuzde * VERGI_CARPANI, vade)),
+                         "Toplam geri ödeme (TL)": round(taksit_hesapla(tutar, en_iyi.faiz_yuzde * VERGI_CARPANI, vade) * vade)})
     return pd.DataFrame(satirlar)

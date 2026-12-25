@@ -26,7 +26,7 @@ bireysel kredi kararlarını doğrudan temsil etmez. Türkiye uyarlaması oransa
 | Findeks kredi notu bantları (1-1900) | `data/external/findeks_bantlari.csv` | Eklendi |
 | TCMB EVDS faiz istatistikleri | Ortalama kredi faizi (API anahtarı gerekir) | Yapılacak, seri kodu doğrulanmalı |
 | BDDK kararları (bddk.org.tr) | Yasal sınırlar (kart limiti / gelir vb.) | Yapılacak, resmi siteden teyit edilmeli |
-| BDDK vade kademeleri | `data/external/bddk_vade_kurallari.csv` | Eklendi (BDDK 13.02.2025 tarihli, 11152 sayılı karar; 8 Aralık 2026'da ikincil kaynaklarla karşılaştırıldı, resmi metinle teyit edilmeli) |
+| BDDK vade kademeleri | `data/external/bddk_vade_kurallari.csv` | 17.12.2026 kararına güncellendi (aşağıdaki tablo) |
 | BDDK takip oranları | `data/external/bddk_takip_oranlari.csv`: kredi kartı %5,70, ihtiyaç kredisi %6,75, sektör %3,20 (2 Ekim 2026). **Türkiye senaryosunun hedef temerrüt oranı** | Eklendi (haber sitesi aktarımıyla; resmi BDDK haftalık bülteniyle teyit edilmeli) |
 | TBB Risk Merkezi negatif nitelikli raporu | `data/external/tbb_takip.csv`: yasal takibe giren kişi sayısı, 2026-07 ... 2026-10. Yalnızca bağlam | Ekim 2026'ya kadar güncellendi |
 | Banka kriterleri ve referans faiz | `data/external/banka_kriterleri.csv` | 13 banka eklendi; resmi site veya ikincil kaynak, her satırda URL ve tarih |
@@ -37,6 +37,16 @@ Türkiye'de bireysel kredi/kart temerrüdünü birey düzeyinde içeren, kamuya 
 BDDK ve TBB Risk Merkezi yalnızca toplu (agregat) istatistik yayımlar. Bu nedenle davranışsal ilişki UCI verisinden öğrenilir,
 **temerrüt düzeyi ve karar eşikleri** ise güncel BDDK takip oranına göre Türkiye'ye uyarlanır (bkz. `docs/model_notlari.md`).
 Birey bazlı Türkiye verisi (ör. bir bankadan anonimleştirilmiş veri) sağlanırsa model doğrudan o veriyle yeniden eğitilmelidir.
+
+### Kredi ve kart kuralları (24 Aralık 2026'da haber kaynaklarından; resmi metinle teyit edilmeli)
+
+| Kural | Kaynak |
+|---|---|
+| İhtiyaç kredisi vadesi: 250.000 TL'ye kadar 36 ay, üstü 24 ay (BDDK 17.12.2026) | https://hesap.com/hesap-defteri/ihtiyac-kredisi-vade-siniri |
+| Asgari ödeme: %20 / %30 / %40, sınırlar 100.000 ve 200.000 TL (BDDK 19.11.2026) | https://ekonomi.haber7.com/ekonomi/haber/3678488-bddk-kredi-karti-asgari-odeme-oranlarini-yeniden-belirledi |
+| Azami akdi faiz %3,08 / %3,58 / %4,08; dilimler 01.01.2027'de 40.000 ve 200.000 TL olur | https://hukukcularevi.com/hukuk-gundemi/tcmb-kredi-karti-azami-faiz-oranlari-1-aralik-2026-referans-oran-2-94/ |
+| Kart limiti: ilk yıl gelirin 2, sonra 4 katı | https://indigodergisi.com/2026/12/kredi-karti-limitleri-gelir/ |
+| İhtiyaç kredisinde KKDF %15 + BSMV %15 (kartta da aynı varsayıldı) | https://www.kredikolay.net/blog/bsmv-iadesi-alinir-mi |
 
 ## 3. Sentetik / örnek veri
 

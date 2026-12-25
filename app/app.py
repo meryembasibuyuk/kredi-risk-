@@ -16,6 +16,7 @@ import bank_matching  # noqa: E402
 import gorsel  # noqa: E402
 import koc  # noqa: E402
 import senaryo_sorusu  # noqa: E402
+import turkiye_kurallari  # noqa: E402
 import yapay_zeka  # noqa: E402
 import kullanici  # noqa: E402
 import oyun  # noqa: E402
@@ -393,7 +394,7 @@ with t1:
             etki = analiz.aciklama(model, girdi, X_test)
             kaynak = "medyan referanslı etki"
         nedenler = aciklama_metni(etki, girdi, ilk=1)
-        s_neden, s_yap, s_dene, s_detay = st.tabs(["🔎 Neden?", "🧭 Ne yapmalıyım?", "🎚️ Dene", "🔬 Detay"])
+        s_neden, s_yap, s_kart, s_dene, s_detay = st.tabs(["🔎 Neden?", "🧭 Ne yapmalıyım?", "🇹🇷 Kart kuralları", "🎚️ Dene", "🔬 Detay"])
         with s_neden:
             st.subheader("Başlıca nedenler")
             st.markdown(nedenler)
@@ -456,6 +457,27 @@ with t1:
 
         def tl(x):
             return f"{x:,.0f}".replace(",", ".") + " TL"
+
+        with s_kart:
+            limit, borc, gelir = float(s["kart_limiti"]), float(s["ort_borc"]), float(s["aylik_gelir"])
+            oran = turkiye_kurallari.asgari_oran(limit)
+            k1, k2, k3 = st.columns(3)
+            k1.metric(f"Asgari ödeme (%{oran * 100:.0f})", tl(borc * oran))
+            k2.metric("Azami aylık faiz", f"%{turkiye_kurallari.azami_faiz(borc):.2f}")
+            k3.metric("Yasal limit tavanı", tl(turkiye_kurallari.limit_tavani(gelir)))
+            if s["ort_odeme"] < borc * oran:
+                st.error(f"Ayda ödediğiniz {tl(s['ort_odeme'])}, asgari tutarın altında. Gecikme faizi işler ve kartınıza "
+                         "kısıtlama gelebilir.")
+            if limit > turkiye_kurallari.limit_tavani(gelir):
+                st.warning("Toplam kart limitiniz gelirinizin 4 katını aşıyor; bankalar limiti bu sınıra indirebilir.")
+            if borc > 0:
+                asgari = turkiye_kurallari.asgari_odeme_senaryosu(borc, limit)
+                st.markdown(f"**Yalnızca asgariyi öderseniz** (yeni harcama olmadan) 12 ay sonunda **{tl(asgari['Faiz ve vergi (TL)'].sum())}** "
+                            f"faiz ve vergi ödemiş olursunuz; borcunuz yine **{tl(asgari['Kalan borç (TL)'].iloc[-1])}** kalır.")
+                st.line_chart(asgari, x="Ay", y="Kalan borç (TL)")
+            st.caption("Asgari ödeme: BDDK, 19.11.2026. Azami faiz: TCMB tavanı (banka daha düşük uygulayabilir); KKDF ve BSMV ayrıca "
+                       "eklenir. Limit tavanı tüm bankalardaki kartların toplamı içindir (ilk yıl 2 kat). Haber kaynaklarından "
+                       "alındı, resmi metinle teyit edilmeli. Hesap yaklaşıktır.")
 
         basvuru = [("Toplam kart limiti", tl(s["kart_limiti"])), ("Ort. aylık ekstre borcu", tl(s["ort_borc"])),
                    ("Aylık net gelir", tl(s["aylik_gelir"])), ("Mevcut aylık taksit", tl(s["mevcut_borc"])),
@@ -609,7 +631,7 @@ with t2:
             gr1.bar_chart(uygun.set_index("Banka")["Aylık taksit (TL)"])
             gr2.markdown("**Toplam geri ödeme (TL)**")
             gr2.bar_chart(uygun.set_index("Banka")["Toplam geri ödeme (TL)"])
-            st.caption("Yalnızca şartları sağlanan bankalar gösterilir. Faizler referans değerdir, masraf ve sigorta dahil değildir.")
+            st.caption("Yalnızca şartları sağlanan bankalar gösterilir. Taksitlere KKDF ve BSMV dahildir; masraf ve sigorta dahil değildir.")
 
         st.subheader("🧙 Kredi sihirbazı: hangi vadede en fazla ne kadar?")
         secenek = bank_matching.kredi_secenekleri(
@@ -623,7 +645,7 @@ with t2:
         else:
             st.dataframe(secenek, width="stretch", hide_index=True)
             st.caption("Taksit/gelir sınırı ve yasal vade kuralına göre hesaplanan üst sınırdır; bankanın vereceği limit farklı olabilir. "
-                       "Faizler referans değerdir, vergi ve masraflar dahil değildir.")
+                       "Faizler referans değerdir; KKDF ve BSMV dahil, masraflar hariçtir.")
 
         if len(uygun):
             st.subheader("📅 Ödeme planı")
@@ -631,13 +653,13 @@ with t2:
             r = next(r for r in sonuclar if r.banka == banka)
             plan_tablo = bank_matching.odeme_plani(float(s["istenen_tutar"]), r.faiz_yuzde, r.uygulanan_vade_ay)
             p1, p2 = st.columns(2)
-            p1.metric("Toplam faiz", f"{plan_tablo['Faiz (TL)'].sum():,.0f} TL".replace(",", "."))
+            p1.metric("Toplam faiz ve vergi", f"{(plan_tablo['Faiz (TL)'] + plan_tablo['Vergi (TL)']).sum():,.0f} TL".replace(",", "."))
             p2.metric("Toplam geri ödeme", f"{plan_tablo['Taksit (TL)'].sum():,.0f} TL".replace(",", "."))
-            st.bar_chart(plan_tablo, x="Ay", y=["Anapara (TL)", "Faiz (TL)"])
+            st.bar_chart(plan_tablo, x="Ay", y=["Anapara (TL)", "Faiz (TL)", "Vergi (TL)"])
             with st.expander("Ay ay döküm"):
                 st.dataframe(plan_tablo, width="stretch", hide_index=True)
             st.download_button("⬇️ Ödeme planını indir", plan_tablo.to_csv(index=False), "odeme_plani.csv", "text/csv")
-            st.caption("Referans faizle hesaplanır; BSMV, KKDF, sigorta ve masraflar dahil değildir, gerçek taksit daha yüksek olur.")
+            st.caption("Referans faizle hesaplanır; KKDF ve BSMV (%15 + %15) dahildir; sigorta ve masraflar dahil değildir.")
 
         for r in sonuclar:
             if r.notlar:
@@ -647,7 +669,7 @@ with t2:
 
         st.caption(
             "Referans faizler ikincil bir karşılaştırma sitesinden alınmış, tarihli (Kasım-Aralık 2026) ve günlük değişen "
-            "değerlerdir; aylık oldukları varsayılmıştır. Masraf, vergi ve sigorta dahil değildir. "
+            "değerlerdir; aylık oldukları varsayılmıştır. Taksitlere KKDF ve BSMV eklenmiştir; masraf ve sigorta dahil değildir. "
             "Azami tutar yalnızca taksit/gelir sınırına göre hesaplanır; bankanın vereceği limit farklı olabilir."
         )
 
@@ -678,6 +700,7 @@ def baglam_olustur(s, basit=False):
             "nedenler": aciklama_metni(shap_hesapla(tuple(float(x) for x in girdi.iloc[0]),
                                                     s["hedef_oran"] if s["uyarlandi"] else None), girdi),
             "ozel_durumlar": [f"{d.ad}: {d.aciklama}" for d in s["ozel"].durumlar],
+            "turkiye_kurallari": turkiye_kurallari.ozet(float(s["kart_limiti"]), float(s["ort_borc"])),
             "gorevler": [g.baslik for g in koc.gorevler(model, girdi, s["kart_limiti"], risk_duzeltici(s))]}
 
 

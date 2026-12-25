@@ -31,6 +31,7 @@ TALIMAT = (
 _KONULAR = [
     (("merhaba", "selam", "günaydın", "iyi akşam"), "Merhaba! Sonucunuzun nedenini, riski nasıl düşüreceğinizi ya da \"6 ay zamanında ödersem?\" gibi senaryoları sorabilirsiniz."),
     (("teşekkür", "sağ ol", "sağol"), "Rica ederim. Başka bir senaryo denemek isterseniz yazın."),
+    (("asgari",), "Asgari ödeme, kart limitine göre dönem borcunun %20'si (100.000 TL'ye kadar), %30'u (200.000 TL'ye kadar) ya da %40'ıdır. Yalnızca asgariyi ödemek kalan borca faiz ve vergi işletir."),
     (("findeks",), "Findeks notu, geçmiş ödeme davranışınızı özetleyen 1-1900 arası bir puandır. Risk modeli bu notu kullanmaz; yalnızca banka ön uygunluğunda dikkate alınır."),
     (("limit kullan",), "Limit kullanım oranı, kart borcunuzun toplam limitinize bölümüdür. Model bunu riski belirleyen bilgilerden biri olarak kullanır."),
     (("güvenilir", "doğru mu", "emin"), "Bu bir akademik prototiptir: model 2005 Tayvan kredi kartı verisiyle eğitildi ve Türkiye'ye uyarlandı. Sonuç gerçek bir banka kararı değildir."),

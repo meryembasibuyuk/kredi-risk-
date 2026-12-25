@@ -49,7 +49,7 @@ BANKA_KOLONLARI = [
 ]
 
 # BDDK vade kuralları (data/external/bddk_vade_kurallari.csv)
-VADE_KURALI_YEDEK = [(0, 125000, 36), (125000, 250000, 24), (250000, np.inf, 12)]
+VADE_KURALI_YEDEK = [(0, 250000, 36), (250000, np.inf, 24)]
 
 
 # --------------------------------------------------------------------------------------

@@ -14,9 +14,9 @@ class BankMatchingTest(unittest.TestCase):
     def test_azami_vade_kademeleri(self):
         self.assertEqual(bm.azami_vade(50000, self.vt), 36)
         self.assertEqual(bm.azami_vade(125000, self.vt), 36)
-        self.assertEqual(bm.azami_vade(125001, self.vt), 24)
-        self.assertEqual(bm.azami_vade(250000, self.vt), 24)
-        self.assertEqual(bm.azami_vade(250001, self.vt), 12)
+        self.assertEqual(bm.azami_vade(125001, self.vt), 36)
+        self.assertEqual(bm.azami_vade(250000, self.vt), 36)
+        self.assertEqual(bm.azami_vade(250001, self.vt), 24)
 
     def test_taksit_bilinen_deger(self):
         # 12000 TL, %0 faiz, 12 ay -> 1000
@@ -31,8 +31,8 @@ class BankMatchingTest(unittest.TestCase):
     def test_azami_tutar_taksitle_tutarli(self):
         t = bm.azami_tutar(5000, 3.5, 24, self.vt)
         self.assertLessEqual(bm.taksit_hesapla(t, 3.5, 24), 5000 + 1e-6)
-        # 36 ay istenirse tutar 125000'i geçemez (aksi halde vade 24'e düşer)
-        self.assertLessEqual(bm.azami_tutar(100000, 3.5, 36, self.vt), 125000)
+        # 36 ay istenirse tutar 250000'i geçemez (aksi halde vade 24'e düşer)
+        self.assertLessEqual(bm.azami_tutar(100000, 3.5, 36, self.vt), 250000)
 
     def test_yas_ve_belge_uygunsuz(self):
         s = bm.degerlendir(0.1, "Onayla", 17, 30000, 50000, 24, bankalar=self.bankalar, vade_tablosu=self.vt)
@@ -61,7 +61,7 @@ class BankMatchingTest(unittest.TestCase):
 
     def test_vade_kisitlanir(self):
         s = bm.degerlendir(0.05, "Onayla", 30, 200000, 300000, 36, bankalar=self.bankalar, vade_tablosu=self.vt)
-        self.assertTrue(all(x.uygulanan_vade_ay == 12 for x in s))
+        self.assertTrue(all(x.uygulanan_vade_ay == 24 for x in s))
 
     def test_eksik_faiz_ortanca(self):
         s = {x.banka: x for x in bm.degerlendir(0.05, "Onayla", 30, 100000, 20000, 12,

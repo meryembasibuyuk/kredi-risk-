@@ -11,7 +11,7 @@ class KrediSihirbaziTest(unittest.TestCase):
         t = bm.kredi_secenekleri(risk_olasiligi=0.05, karar="Onayla", yas=30, aylik_gelir=40000.0)
         self.assertTrue(len(t) > 0)
         self.assertTrue((t["Aylık taksit (TL)"] <= 20000).all())
-        self.assertTrue((t.loc[t["Vade (ay)"] == 36, "En fazla tutar (TL)"] <= 125000).all())
+        self.assertTrue((t.loc[t["Vade (ay)"] == 36, "En fazla tutar (TL)"] <= 250000).all())
 
     def test_reddet_veya_gelirsiz_secenek_yok(self):
         self.assertTrue(bm.kredi_secenekleri(risk_olasiligi=0.8, karar="Reddet", yas=30, aylik_gelir=40000.0).empty)
