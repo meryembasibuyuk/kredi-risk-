@@ -102,3 +102,11 @@ def test_sifirlama_yapay_zeka_hakkini_yenilemez():
     at.session_state["yz_sayisi"] = 7
     [b for b in at.button if "sıfırla" in b.label][0].click().run()
     assert at.session_state["yz_sayisi"] == 7
+
+
+def test_hizli_islem_dugmesi_bankalar_sekmesini_acar():
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    at.button(key="hizli_🏠 Konut kredisi").click().run()
+    assert not at.exception
+    assert at.session_state["sekme"] == "🏛️ Bankalar"
+    assert at.session_state["kredi_turu"] == "Konut"
