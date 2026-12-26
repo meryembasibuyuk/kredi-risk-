@@ -54,6 +54,18 @@ def faizler(tur: str) -> pd.DataFrame:
     return t.dropna().sort_values("aylik_faiz_yuzde").reset_index(drop=True)
 
 
+def gelire_gore_azami(tur: str, gelir: float, mevcut_taksit: float, faiz: float, vade: int,
+                     deger_siniri: float | None = None) -> float:
+    """Toplam taksit gelirin yarısını aşmadan çekilebilecek yaklaşık tutar (yasal sınırlarla)."""
+    taksit_siniri = max(0.0, gelir * bm.VARSAYILAN_TAKSIT_GELIR_ORANI - mevcut_taksit)
+    oran = faiz * VERGI[tur]
+    if tur == "İhtiyaç":
+        return bm.azami_tutar(taksit_siniri, oran, vade, bm.vade_kurallari_yukle())
+    r = oran / 100.0
+    tutar = taksit_siniri * (1 - (1 + r) ** -vade) / r
+    return min(tutar, deger_siniri) if deger_siniri is not None else tutar
+
+
 def karsilastir(tur: str, tutar: float, vade: int) -> pd.DataFrame:
     satirlar = []
     for _, r in faizler(tur).iterrows():

@@ -637,11 +637,22 @@ def kredi_hesaplayici(s):
         m1.metric("Aylık taksit", tl_yaz(secili["Aylık taksit (TL)"]))
         m2.metric("Aylık faiz", f"%{secili['Aylık faiz (%)']:.2f}")
         m3.metric("Toplam geri ödeme", tl_yaz(secili["Toplam geri ödeme (TL)"]))
+        if deger_siniri is not None:
+            st.metric("Gereken peşinat", tl_yaz(deger - tutar))
         if s and s["aylik_gelir"] > 0:
             yuk = (s["mevcut_borc"] + secili["Aylık taksit (TL)"]) / s["aylik_gelir"]
             (st.warning if yuk > 0.5 else st.success)(
                 f"Başvurunuzdaki gelire göre taksit yükünüz %{yuk * 100:.0f} olur"
                 + (": gelirin yarısını aşıyor, onay almak zorlaşır." if yuk > 0.5 else "."))
+    with st.expander("💰 Gelirime göre en fazla ne kadar çekebilirim?"):
+        g1, g2 = st.columns(2)
+        gelir = g1.number_input("Aylık net gelir (TL)", min_value=0, value=int(s["aylik_gelir"]) if s else 40_000,
+                                step=1000, key="hesap_gelir")
+        mevcut = g2.number_input("Mevcut aylık taksitler (TL)", min_value=0, value=int(s["mevcut_borc"]) if s else 0,
+                                 step=500, key="hesap_mevcut")
+        azami = kredi_hesaplama.gelire_gore_azami(tur, gelir, mevcut, float(secili["Aylık faiz (%)"]), int(vade), deger_siniri)
+        st.metric(f"{banka}, {int(vade)} ay", tl_yaz(azami // 1000 * 1000))
+        st.caption("Toplam taksitin gelirin yarısını aşmaması varsayımıyla yaklaşık tutardır; banka onayı değildir.")
     st.markdown("**Bankaları karşılaştır**")
     st.dataframe(tablo, width="stretch", hide_index=True)
     plan = bank_matching.odeme_plani(float(tutar), float(secili["Aylık faiz (%)"]), int(vade), kredi_hesaplama.VERGI[tur])

@@ -32,6 +32,8 @@ _KONULAR = [
     (("merhaba", "selam", "günaydın", "iyi akşam"), "Merhaba! Sonucunuzun nedenini, riski nasıl düşüreceğinizi ya da \"6 ay zamanında ödersem?\" gibi senaryoları sorabilirsiniz."),
     (("teşekkür", "sağ ol", "sağol"), "Rica ederim. Başka bir senaryo denemek isterseniz yazın."),
     (("asgari",), "Asgari ödeme, kart limitine göre dönem borcunun %20'si (100.000 TL'ye kadar), %30'u (200.000 TL'ye kadar) ya da %40'ıdır. Yalnızca asgariyi ödemek kalan borca faiz ve vergi işletir."),
+    (("konut", "ev kredisi"), "Konut kredisinde çekebileceğiniz oran evin değerine ve enerji sınıfına bağlıdır (ör. 5 milyon TL'ye kadar A/B sınıfında %90, diğer sınıflarda %70); KKDF ve BSMV yoktur. **🏛️ Bankalar → Konut** bölümünden hesaplayabilirsiniz."),
+    (("taşıt", "araç", "araba"), "Taşıt kredisinde oran ve vade aracın değerine bağlıdır: 400.000 TL'ye kadar %70 ve 48 ay, 800.000 TL'ye kadar %50 ve 36 ay, 1.200.000 TL'ye kadar %30 ve 24 ay, 2.000.000 TL'ye kadar %20 ve 12 ay. **🏛️ Bankalar → Taşıt** bölümünden hesaplayabilirsiniz."),
     (("findeks",), "Findeks notu, geçmiş ödeme davranışınızı özetleyen 1-1900 arası bir puandır. Risk modeli bu notu kullanmaz; yalnızca banka ön uygunluğunda dikkate alınır."),
     (("limit kullan",), "Limit kullanım oranı, kart borcunuzun toplam limitinize bölümüdür. Model bunu riski belirleyen bilgilerden biri olarak kullanır."),
     (("güvenilir", "doğru mu", "emin"), "Bu bir akademik prototiptir: model 2005 Tayvan kredi kartı verisiyle eğitildi ve Türkiye'ye uyarlandı. Sonuç gerçek bir banka kararı değildir."),

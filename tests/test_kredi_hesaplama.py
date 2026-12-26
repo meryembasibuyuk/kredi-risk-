@@ -30,3 +30,17 @@ def test_odeme_plani_borcu_sifirlar():
     assert plan["Kalan borç (TL)"].iloc[-1] == 0
     assert abs(plan["Anapara (TL)"].sum() - 50000) < 1
     assert bm.odeme_plani(50000, 3.0, 24, vergi_carpani=1.0)["Vergi (TL)"].sum() == 0
+
+
+def test_gelire_gore_tutar_taksit_sinirini_asmaz():
+    for tur in kh.TURLER:
+        t = kh.gelire_gore_azami(tur, 60_000, 5_000, 3.0, 24)
+        assert bm.taksit_hesapla(t, 3.0 * kh.VERGI[tur], 24) <= 25_000.01
+    assert kh.gelire_gore_azami("Konut", 500_000, 0, 3.0, 120, deger_siniri=900_000) == 900_000
+    assert kh.gelire_gore_azami("Taşıt", 10_000, 9_000, 3.0, 12) == 0
+
+
+def test_asistan_konut_ve_tasit_sorusunu_tanir():
+    import asistan
+    assert "enerji sınıfı" in asistan.yerel_cevap("Konut kredisi nasıl alırım?", {})
+    assert "400.000" in asistan.yerel_cevap("araba almak istiyorum", {})

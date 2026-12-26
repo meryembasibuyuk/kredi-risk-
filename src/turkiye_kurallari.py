@@ -52,4 +52,5 @@ def ozet(kart_limiti: float, donem_borcu: float) -> str:
     return (f"Asgari ödeme oranı %{asgari_oran(kart_limiti) * 100:.0f} (yaklaşık {donem_borcu * asgari_oran(kart_limiti):.0f} TL). "
             f"Azami aylık akdi faiz %{azami_faiz(donem_borcu)} (üzerine KKDF ve BSMV eklenir). "
             "Toplam kart limiti kuralı ilk yıl gelirin 2, sonra 4 katıdır; uygulama takvimi 24.12.2026 BDDK kararıyla esnetildi. İhtiyaç kredisinde 250.000 TL'ye kadar azami 36 ay, "
-            "üstünde 24 ay.")
+            "üstünde 24 ay. Konut ve taşıt kredisi hesapları uygulamanın Bankalar sekmesinde; konut kredisinde KKDF/BSMV yoktur, "
+            "taşıtta kredi oranı ve vade aracın değerine göre azalır. Model konut ve taşıt için onay tahmini yapmaz.")
