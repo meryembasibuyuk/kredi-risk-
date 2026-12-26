@@ -128,8 +128,9 @@ Sistem, Streamlit ile geliştirilmiş bir web arayüzü sunar (`streamlit run ap
 - "⚖️ Karar Ver" düğmesi ve açıklanabilir özel durum kuralları (unutulan küçük borç, ağır gecikme, yüksek borç yükü; `src/ozel_durumlar.py`)
 - İsteğe bağlı kullanıcı girişi ve başvuru geçmişi (`src/kullanici.py`)
 - Adımlı form ve sekmeli sonuç ekranı; "100 kişiden kaçı" görseli ve müşteri sıralaması (`src/gorsel.py`)
-- 🤖 Asistan sekmesi (`src/asistan.py`): Streamlit Secrets'ta `GEMINI_API_KEY` tanımlıysa Gemini ile, yoksa hazır cevaplarla çalışır
-- ✨ Yapay Zekâ sekmesi (`src/yapay_zeka.py`): ekstre görselinden form doldurma (Gemini anahtarı gerekir) ve kişisel kredi karnesi
+- 💬 Asistana sor (sağ üstte açılır, `src/asistan.py`): Streamlit Secrets'ta `GEMINI_API_KEY` tanımlıysa Gemini ile, yoksa hazır cevaplarla çalışır
+- 📸 Ekstre fotoğrafından form doldurma (Başvuru, Gemini anahtarı gerekir) ve 📋 kredi karnesi (sonuç bölümü), `src/yapay_zeka.py`
+- 🏛️ Bankalar: İhtiyaç/Konut/Taşıt hesaplama, en uygun 3 teklif ve "Bana uygun mu?" ön uygunluk
 - 🧮 İhtiyaç, konut ve taşıt kredisi hesaplama (yasal sınırlar, banka karşılaştırması, ödeme planı)
 - 🎙️ Sesli soru (Gemini anahtarı gerekir) ve kenar çubuğunda canlı demo QR kodu
 - Kredi koçu: riski en çok düşüren 3 görev ve ilerleme takibi (`src/koc.py`)

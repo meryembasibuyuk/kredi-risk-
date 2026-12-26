@@ -13,7 +13,7 @@
 
 - **Kredi koçu** (Ne yapmalıyım? sekmesi): riski en çok düşüren görevler ve ilerleme çubuğu.
 - **Kredi sihirbazı** (Bankalar sekmesi): vadeye göre hesaplanan üst sınır ve taksit.
-- **Asistan**: "Ne kadar kredi alabilirim?" → "Peki 24 ay için?" → "6 ay zamanında ödersem?" sorularını sorun.
+- **Asistana sor** (sağ üstteki düğme): "Ne kadar kredi alabilirim?" → "Peki 24 ay için?" → "6 ay zamanında ödersem?" sorularını sorun.
   "Basit anlat" seçeneğini gösterin. İnternet ya da Gemini takılırsa hazır cevaplar çalışır.
 
 ## Olası sorular

@@ -57,10 +57,17 @@ st.markdown("""
 .gauge-wrap .marker {position: absolute; top: -5px; width: 4px; height: 24px; background: currentColor; border-radius: 2px;}
 .gauge-etiket {display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .8rem; font-size: .8rem; margin-top: .4rem;}
 @media (max-width: 640px) {
-  .hero {padding: .8rem 1rem;}
+  .hero {padding: 2.9rem 1rem .8rem 1rem !important;}
   .hero h1 {font-size: 1.25rem;}
   .hero p {font-size: .82rem;}
 }
+.st-key-asistan_kutu {position: fixed; top: 3.9rem; right: 1.2rem; width: auto !important; z-index: 999;}
+.st-key-asistan_kutu button, .st-key-asistan_kutu button:hover, .st-key-asistan_kutu button:focus,
+.st-key-asistan_kutu button:active, .st-key-asistan_kutu button[aria-expanded="true"] {
+    background: #2F6DB5 !important; color: #fff !important; border-color: #2F6DB5 !important; border-radius: 999px;}
+.st-key-asistan_kutu button {box-shadow: 0 3px 12px rgba(0,0,0,.35);}
+[data-testid="stPopoverBody"] {width: min(440px, 94vw); max-height: 78vh;}
+@media (min-width: 641px) {.hero {padding-right: 12rem !important;}}
 .yol {padding: .8rem 1rem; border-radius: 10px; border: 1px solid rgba(128,128,128,.35); margin-bottom: .6rem;}
 .yol b {font-size: .95rem;}
 .kutu {padding: 1rem 1.2rem; border-radius: 12px; border: 1px solid rgba(128,128,128,.35); margin: .6rem 0; height: 100%;}
@@ -222,8 +229,7 @@ def risk_karti(risk: float, karar: str, esik_onay: float, esik_red: float, ozel_
         unsafe_allow_html=True)
 
 
-t1, t2, t_asistan, t_yz, t4, t_diger = st.tabs(
-    ["📝 Başvuru", "🏛️ Bankalar", "🤖 Asistan", "✨ Yapay Zekâ", "🔍 Model", "⚙️ Diğer"])
+t1, t2, t4, t_diger = st.tabs(["📝 Başvuru", "🏛️ Bankalar", "🔍 Model", "⚙️ Diğer"])
 with t_diger:
     t3, t5, t6, t7 = st.tabs(["📂 Toplu tahmin", "💰 Maliyet", "⚖️ Adalet", "🇹🇷 Türkiye"])
 
@@ -233,6 +239,35 @@ with st.sidebar:
     if os.path.exists(qr_yolu):
         with st.expander("📱 Telefonunda dene"):
             st.image(qr_yolu, caption="Kamerayla okutun: canlı demo")
+
+
+def gemini_anahtari():
+    try:
+        return st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
+    except FileNotFoundError:  # secrets dosyası yok
+        return os.environ.get("GEMINI_API_KEY")
+
+
+def risk_duzeltici(s):
+    return (lambda p: taban_orani_duzelt(p, EGITIM_TEMERRUT_ORANI, s["hedef_oran"] / 100)) if s["uyarlandi"] else None
+
+
+def baglam_olustur(s, basit=False):
+    """Yapay zekâya verilen sonuç özeti (ad ve parola içermez)."""
+    girdi = s["girdi"]
+    secenekler = bank_matching.kredi_secenekleri(
+        risk_olasiligi=s["risk"], karar=s["ozel"].nihai_karar, yas=int(s["yas"]),
+        aylik_gelir=float(s["aylik_gelir"]), mevcut_aylik_borc_odemesi=float(s["mevcut_borc"]),
+        gelir_belgesi_var=s["gelir_belgesi"], findeks_notu=int(s["findeks"]) if s["findeks"] > 0 else None)
+    return {"risk": round(s["risk"] * 100, 1), "karar": s["ozel"].nihai_karar, "basit_anlat": basit,
+            "girdiler": {k: round(float(v), 2) for k, v in girdi.iloc[0].items()},
+            "kredi_secenekleri": secenekler.to_dict("records"),
+            "nedenler": aciklama_metni(shap_hesapla(tuple(float(x) for x in girdi.iloc[0]),
+                                                    s["hedef_oran"] if s["uyarlandi"] else None), girdi),
+            "ozel_durumlar": [f"{d.ad}: {d.aciklama}" for d in s["ozel"].durumlar],
+            "turkiye_kurallari": turkiye_kurallari.ozet(float(s["kart_limiti"]), float(s["ort_borc"])),
+            "gorevler": [g.baslik for g in koc.gorevler(model, girdi, s["kart_limiti"], risk_duzeltici(s))]}
+
 
 # ------------------------------------------------------------------ Başvuru
 with t1:
@@ -245,14 +280,46 @@ with t1:
     def sifirla():
         tur = st.session_state.get("tur", 0) + 1
         ad = st.session_state.get("kullanici")
+        hak = st.session_state.get("yz_sayisi", 0)
         st.session_state.clear()
         st.session_state["tur"] = tur
+        st.session_state["yz_sayisi"] = hak
         if ad:
             st.session_state["kullanici"] = ad
 
     def unutulan_ornegi_yukle():
         sifirla()
         st.session_state["ornek"] = True
+
+    def okunani_forma_aktar():
+        degerler = st.session_state["ekstre"]
+        sifirla()
+        st.session_state["okunan"] = degerler
+
+    with st.expander("📸 Ekstre fotoğrafından otomatik doldur (yapay zekâ)", expanded=bool(st.session_state.get("ekstre"))):
+        anahtar = gemini_anahtari()
+        st.caption("Görsel Google Gemini'ye gönderilir. Gerçek ekstre yerine örnek görseli kullanın; gerçek ekstre "
+                   "yükleyecekseniz ad ve kart numarasını kapatın.")
+        with open(os.path.join(KOK, "assets", "ornek_ekstre.png"), "rb") as dosya:
+            st.download_button("⬇️ Sentetik örnek ekstre", dosya.read(), "ornek_ekstre.png", "image/png")
+        yuklenen = st.file_uploader("Ekstre görseli (PNG ya da JPG, en fazla 5 MB)", type=["png", "jpg", "jpeg"], max_upload_size=5)
+        if not anahtar:
+            st.info("Görsel okuma için Gemini anahtarı gerekir; bilgileri aşağıya elle de girebilirsiniz.")
+        if st.button("🔍 Ekstreyi oku", disabled=not (anahtar and yuklenen and st.session_state.get("yz_sayisi", 0) < 15)):
+            if yuklenen.size > 5 * 1024 * 1024:
+                st.error("Dosya 5 MB'tan büyük.")
+            else:
+                with st.spinner("Ekstre okunuyor..."):
+                    degerler, hata = yapay_zeka.ekstre_oku(yuklenen.getvalue(), yuklenen.type, anahtar)
+                st.session_state["yz_sayisi"] = st.session_state.get("yz_sayisi", 0) + 1
+                st.session_state["ekstre"] = degerler
+                if hata:
+                    st.error(f"Okunamadı: {hata}")
+        if st.session_state.get("ekstre"):
+            adlar = {"toplam_kart_limiti_tl": "Kart limiti", "kart_borcu_tl": "Dönem borcu", "aylik_odenen_tl": "Ödenen tutar"}
+            for sutun, (alan, deger) in zip(st.columns(3), st.session_state["ekstre"].items()):
+                sutun.metric(adlar[alan], f"{deger:,} TL".replace(",", "."))
+            st.button("✅ Doğru, forma aktar", on_click=okunani_forma_aktar, type="primary")
 
     tur = st.session_state.get("tur", 0)
     secim = st.selectbox("Örnek profil (sentetik)", ["Kendim gireceğim", *profiller["profil"]], key=f"profil{tur}")
@@ -395,7 +462,24 @@ with t1:
             etki = analiz.aciklama(model, girdi, X_test)
             kaynak = "medyan referanslı etki"
         nedenler = aciklama_metni(etki, girdi, ilk=1)
-        s_neden, s_yap, s_kart, s_dene, s_detay = st.tabs(["🔎 Neden?", "🧭 Ne yapmalıyım?", "🇹🇷 Kart kuralları", "🎚️ Dene", "🔬 Detay"])
+        s_neden, s_yap, s_karne, s_kart, s_dene, s_detay = st.tabs(
+            ["🔎 Neden?", "🧭 Ne yapmalıyım?", "📋 Karne", "🇹🇷 Kart kuralları", "🎚️ Dene", "🔬 Detay"])
+        with s_karne:
+            st.caption("Sonucunuzun tek sayfalık özeti: güçlü yanlar, dikkat edilecekler ve ilk adımlar.")
+            kimlik = (degerler, round(risk, 6), karar)
+            if st.button("✨ Karnemi hazırla"):
+                anahtar = gemini_anahtari() if st.session_state.get("yz_sayisi", 0) < 15 else None
+                with st.spinner("Karne hazırlanıyor..."):
+                    metin, yz, hata = yapay_zeka.karne(baglam_olustur(s), anahtar)
+                st.session_state["yz_sayisi"] = st.session_state.get("yz_sayisi", 0) + int(yz)
+                st.session_state["karne"] = (kimlik, metin, hata)
+            if st.session_state.get("karne", (None,))[0] == kimlik:
+                _, metin, hata = st.session_state["karne"]
+                with st.container(border=True):
+                    st.markdown(metin)
+                if hata:
+                    st.caption(f"Yapay zekâya ulaşılamadı ({hata}); hazır karne gösteriliyor.")
+                st.download_button("💾 Karneyi indir", metin, "kredi_karnesi.txt")
         with s_neden:
             st.subheader("Başlıca nedenler")
             st.markdown(nedenler)
@@ -591,6 +675,31 @@ def tl_yaz(x):
     return f"{x:,.0f}".replace(",", ".") + " TL"
 
 
+BANKA_SITELERI = {
+    "Ziraat Bankası": "https://www.ziraatbank.com.tr", "Halkbank": "https://www.halkbank.com.tr",
+    "VakıfBank": "https://www.vakifbank.com.tr", "Türkiye İş Bankası": "https://www.isbank.com.tr",
+    "Garanti BBVA": "https://www.garantibbva.com.tr", "Akbank": "https://www.akbank.com",
+    "Yapı Kredi": "https://www.yapikredi.com.tr", "QNB": "https://www.qnb.com.tr",
+    "DenizBank": "https://www.denizbank.com", "TEB": "https://www.teb.com.tr", "ING": "https://www.ing.com.tr",
+    "Enpara.com": "https://www.enpara.com", "Odeabank": "https://www.odeabank.com.tr"}
+
+
+def teklif_kartlari(tablo):
+    """En düşük faizli üç banka ve en pahalı seçeneğe göre fark."""
+    en_pahali = tablo["Toplam geri ödeme (TL)"].max()
+    st.markdown("**En uygun 3 teklif**")
+    for sira, (sutun, (_, r)) in enumerate(zip(st.columns(3), tablo.head(3).iterrows())):
+        with sutun.container(border=True):
+            st.markdown(f"{('🥇', '🥈', '🥉')[sira]} **{r['Banka']}** · aylık %{r['Aylık faiz (%)']:.2f}")
+            st.markdown(f"### {tl_yaz(r['Aylık taksit (TL)'])}")
+            st.caption(f"aylık taksit · toplam {tl_yaz(r['Toplam geri ödeme (TL)'])}")
+            fark = en_pahali - r["Toplam geri ödeme (TL)"]
+            if fark > 0:
+                st.caption(f"En pahalı seçeneğe göre **{tl_yaz(fark)}** daha az")
+            if r["Banka"] in BANKA_SITELERI:
+                st.link_button("Banka sitesi ↗", BANKA_SITELERI[r["Banka"]], width="stretch")
+
+
 def kredi_hesaplayici(s):
     st.subheader("🧮 Kredi hesaplama")
     simgeler = {"İhtiyaç": "🛋️ İhtiyaç", "Konut": "🏠 Konut", "Taşıt": "🚗 Taşıt"}
@@ -644,6 +753,7 @@ def kredi_hesaplayici(s):
             (st.warning if yuk > 0.5 else st.success)(
                 f"Başvurunuzdaki gelire göre taksit yükünüz %{yuk * 100:.0f} olur"
                 + (": gelirin yarısını aşıyor, onay almak zorlaşır." if yuk > 0.5 else "."))
+    teklif_kartlari(tablo)
     with st.expander("💰 Gelirime göre en fazla ne kadar çekebilirim?"):
         g1, g2 = st.columns(2)
         gelir = g1.number_input("Aylık net gelir (TL)", min_value=0, value=int(s["aylik_gelir"]) if s else 40_000,
@@ -653,8 +763,8 @@ def kredi_hesaplayici(s):
         azami = kredi_hesaplama.gelire_gore_azami(tur, gelir, mevcut, float(secili["Aylık faiz (%)"]), int(vade), deger_siniri)
         st.metric(f"{banka}, {int(vade)} ay", tl_yaz(azami // 1000 * 1000))
         st.caption("Toplam taksitin gelirin yarısını aşmaması varsayımıyla yaklaşık tutardır; banka onayı değildir.")
-    st.markdown("**Bankaları karşılaştır**")
-    st.dataframe(tablo, width="stretch", hide_index=True)
+    with st.expander(f"📊 Tüm bankaları karşılaştır ({len(tablo)})"):
+        st.dataframe(tablo, width="stretch", hide_index=True)
     plan = bank_matching.odeme_plani(float(tutar), float(secili["Aylık faiz (%)"]), int(vade), kredi_hesaplama.VERGI[tur])
     with st.expander(f"📅 {banka} ödeme planı"):
         st.bar_chart(plan, x="Ay", y=["Anapara (TL)", "Faiz (TL)", "Vergi (TL)"])
@@ -667,8 +777,11 @@ def kredi_hesaplayici(s):
 
 with t2:
     s = st.session_state.get("s")
-    kredi_hesaplayici(s)
-    st.divider()
+    b_hesap, b_uygun = st.tabs(["🧮 Kredi hesapla", "✅ Bana uygun mu?"])
+    with b_hesap:
+        kredi_hesaplayici(s)
+
+with b_uygun:
     if not s:
         st.info("Size özel ön uygunluk için **Başvuru** sekmesinde *⚖️ Karar Ver* düğmesine basın.")
     else:
@@ -741,186 +854,6 @@ with t2:
             "değerlerdir; aylık oldukları varsayılmıştır. Taksitlere KKDF ve BSMV eklenmiştir; masraf ve sigorta dahil değildir. "
             "Azami tutar yalnızca taksit/gelir sınırına göre hesaplanır; bankanın vereceği limit farklı olabilir."
         )
-
-# ------------------------------------------------------------------ Asistan
-
-
-def gemini_anahtari():
-    try:
-        return st.secrets.get("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
-    except FileNotFoundError:  # secrets dosyası yok
-        return os.environ.get("GEMINI_API_KEY")
-
-
-def risk_duzeltici(s):
-    return (lambda p: taban_orani_duzelt(p, EGITIM_TEMERRUT_ORANI, s["hedef_oran"] / 100)) if s["uyarlandi"] else None
-
-
-def baglam_olustur(s, basit=False):
-    """Yapay zekâya verilen sonuç özeti (ad ve parola içermez)."""
-    girdi = s["girdi"]
-    secenekler = bank_matching.kredi_secenekleri(
-        risk_olasiligi=s["risk"], karar=s["ozel"].nihai_karar, yas=int(s["yas"]),
-        aylik_gelir=float(s["aylik_gelir"]), mevcut_aylik_borc_odemesi=float(s["mevcut_borc"]),
-        gelir_belgesi_var=s["gelir_belgesi"], findeks_notu=int(s["findeks"]) if s["findeks"] > 0 else None)
-    return {"risk": round(s["risk"] * 100, 1), "karar": s["ozel"].nihai_karar, "basit_anlat": basit,
-            "girdiler": {k: round(float(v), 2) for k, v in girdi.iloc[0].items()},
-            "kredi_secenekleri": secenekler.to_dict("records"),
-            "nedenler": aciklama_metni(shap_hesapla(tuple(float(x) for x in girdi.iloc[0]),
-                                                    s["hedef_oran"] if s["uyarlandi"] else None), girdi),
-            "ozel_durumlar": [f"{d.ad}: {d.aciklama}" for d in s["ozel"].durumlar],
-            "turkiye_kurallari": turkiye_kurallari.ozet(float(s["kart_limiti"]), float(s["ort_borc"])),
-            "gorevler": [g.baslik for g in koc.gorevler(model, girdi, s["kart_limiti"], risk_duzeltici(s))]}
-
-
-with t_asistan:
-    s = st.session_state.get("s")
-    st.subheader("🤖 Kredi asistanı")
-    if not s:
-        st.info("Önce **Başvuru** sekmesinde *⚖️ Karar Ver* düğmesine basın; sonra sonucunuzla ilgili soru sorabilirsiniz.")
-    else:
-        anahtar = gemini_anahtari()
-        if anahtar:
-            st.caption("Sorunuz, son mesajlarınız, sonuç özetiniz ve kredi seçenekleriniz Google Gemini'ye gönderilir. Ad, kimlik ya da hesap bilgisi yazmayın. "
-                       "Cevaplar hatalı olabilir.")
-        else:
-            st.caption("Hazır cevap modu: sonucunuz hakkındaki temel soruları yanıtlar.")
-        girdi = s["girdi"]
-        duzelt = ((lambda p: taban_orani_duzelt(p, EGITIM_TEMERRUT_ORANI, s["hedef_oran"] / 100)) if s["uyarlandi"] else None)
-        kimlik = (tuple(float(x) for x in girdi.iloc[0]), round(s["risk"], 6))
-        if st.session_state.get("sohbet_kimlik") != kimlik:  # yeni sonuç, yeni sohbet
-            st.session_state["sohbet_kimlik"] = kimlik
-            st.session_state["sohbet"] = []
-        basit = st.toggle("🧒 Basit anlat", key="basit_anlat", help="Yapay zekâ cevapları terimsiz ve kısa olur.")
-        st.caption("İpucu: *\"Her ay 8000 TL ödersem ne olur?\"* ya da *\"6 ay zamanında ödersem?\"* diye sorabilirsiniz.")
-        kutu = st.container(height=420)  # mesajlar üstte, yazma alanı altında
-        with kutu:
-            if not st.session_state["sohbet"]:
-                st.chat_message("assistant").write("Merhaba! Sonucunuzu anlatabilir ya da \"ya şöyle yaparsam?\" senaryolarını hesaplayabilirim.")
-            for q, c in st.session_state["sohbet"]:
-                st.chat_message("user").write(q)
-                st.chat_message("assistant").markdown(c)
-        hazir = None
-        with st.container(horizontal=True):
-            for ornek in ("Neden bu sonuç çıktı?", "Riskimi nasıl düşürürüm?", "Ne kadar kredi alabilirim?"):
-                if st.button(ornek):
-                    hazir = ornek
-        soru = st.chat_input("Sonucunuzla ilgili bir soru yazın", max_chars=500) or hazir
-        if anahtar:
-            ses = st.audio_input("🎙️ Ya da sesli sorun (kayıt Google Gemini'ye gönderilir)")
-            if ses and not soru and st.session_state.get("son_ses") != hash(ses.getvalue()):  # aynı kaydı bir kez işle
-                st.session_state["son_ses"] = hash(ses.getvalue())
-                if st.session_state.get("yz_sayisi", 0) >= 15:
-                    st.warning("Bu oturumdaki yapay zekâ hakkı doldu; sorunuzu yazabilirsiniz.")
-                elif ses.size > 5 * 1024 * 1024:
-                    st.warning("Kayıt çok uzun; daha kısa bir soru kaydedin.")
-                else:
-                    with st.spinner("Sesiniz yazıya dökülüyor..."):
-                        soru, ses_hatasi = yapay_zeka.sesi_yaziya(ses.getvalue(), anahtar)
-                    st.session_state["yz_sayisi"] = st.session_state.get("yz_sayisi", 0) + 1
-                    if ses_hatasi:
-                        st.warning(f"Ses anlaşılamadı ({ses_hatasi}); sorunuzu yazabilirsiniz.")
-        if soru:
-            with kutu:
-                st.chat_message("user").write(soru)
-                bekleme = st.empty()
-                bekleme.caption("⏳ Yanıt hazırlanıyor...")
-            baglam = baglam_olustur(s, basit)
-            hak = st.session_state.get("yz_sayisi", 0)  # herkese açık demoda kota tükenmesin
-            senaryo = senaryo_sorusu.cozumle(soru, girdi, s["kart_limiti"], s["ort_borc"])
-            if senaryo:  # rakamı risk modeli hesaplar, dil modeline bırakılmaz
-                once = koc.risk_hesapla(model, girdi, {}, duzelt) * 100
-                sonra = koc.risk_hesapla(model, girdi, senaryo[1], duzelt) * 100
-                yon = "düşer" if sonra < once - 0.05 else "yükselir" if sonra > once + 0.05 else "belirgin değişmez"
-                cevap, yz, hata = (f"**Senaryo: {senaryo[0]}.** Model riski %{once:.1f} → %{sonra:.1f} ({yon}). "
-                                   "Bu bir benzetimdir; banka onayı sözü değildir."), False, None
-                simdiki = ""
-                if "odeme_orani" in senaryo[1]:
-                    tutar = f"{s['ort_odeme']:,.0f}".replace(",", ".")
-                    simdiki = f"\n\nŞu an formda ayda ortalama **{tutar} TL** ödediğinizi belirttiniz."
-                if basit:
-                    etki = {"düşer": "Bu iyi: ödeyememe ihtimaliniz azalır.", "yükselir": "Dikkat: ödeyememe ihtimaliniz artar.",
-                            "belirgin değişmez": "Yani pek bir şey değişmez."}[yon]
-                    cevap = (f"**{senaryo[0][:1].upper() + senaryo[0][1:]}** olursa: sizin gibi 100 kişiden ödeyemeyen sayısı yaklaşık "
-                             f"**{round(once)}** iken **{round(sonra)}** olur. {etki} (Bu bir tahmindir.)")
-                    if round(once) == round(sonra):
-                        cevap = (f"**{senaryo[0][:1].upper() + senaryo[0][1:]}** olursa pek bir şey değişmez: sizin gibi 100 kişiden "
-                                 f"ödeyemeyen sayısı yine yaklaşık **{round(once)}** olur. (Bu bir tahmindir.)")
-                cevap += simdiki
-            else:
-                cevap, yz, hata = asistan.cevapla(soru, baglam, anahtar if hak < 15 else None,
-                                                 gecmis=[(q, c) for q, c in st.session_state["sohbet"]])
-            st.session_state["yz_sayisi"] = hak + int(yz)
-            if hata:
-                cevap += f"\n\n_Yapay zekâya ulaşılamadı ({hata}); hazır cevap gösteriliyor._"
-            elif anahtar and hak >= 15 and not senaryo:
-                cevap += "\n\n_Bu oturumdaki yapay zekâ soru hakkı doldu; hazır cevap gösteriliyor._"
-            st.session_state["sohbet"].append((soru, cevap))
-            bekleme.empty()
-            with kutu:
-                st.chat_message("assistant").markdown(cevap)
-        if st.session_state["sohbet"]:
-            st.button("🗑️ Sohbeti temizle", on_click=lambda: st.session_state.update(sohbet=[]))
-            st.download_button("💾 Sohbeti indir", "\n\n".join(f"Soru: {q}\nCevap: {c}" for q, c in st.session_state["sohbet"]),
-                               file_name="kredi_asistani_sohbet.txt")
-
-# ------------------------------------------------------------------ Yapay Zekâ
-
-
-def okunani_forma_aktar():
-    degerler = st.session_state["ekstre"]
-    sifirla()
-    st.session_state["okunan"] = degerler
-
-
-with t_yz:
-    anahtar = gemini_anahtari()
-    kalan = 15 - st.session_state.get("yz_sayisi", 0)  # herkese açık demoda kota tükenmesin
-    st.subheader("📸 Ekstreni yükle, form kendisi dolsun")
-    ornek_yolu = os.path.join(KOK, "assets", "ornek_ekstre.png")
-    st.caption("Görsel Google Gemini'ye gönderilir. Gerçek ekstre yerine örnek görseli kullanın; gerçek ekstre "
-               "yükleyecekseniz ad ve kart numarasını kapatın.")
-    with open(ornek_yolu, "rb") as dosya:
-        st.download_button("⬇️ Sentetik örnek ekstre", dosya.read(), "ornek_ekstre.png", "image/png")
-    yuklenen = st.file_uploader("Ekstre görseli (PNG ya da JPG, en fazla 5 MB)", type=["png", "jpg", "jpeg"], max_upload_size=5)
-    if not anahtar:
-        st.info("Görsel okuma için Gemini anahtarı gerekir. Kredi karnesi anahtarsız da hazırlanır.")
-    if st.button("🔍 Ekstreyi oku", disabled=not (anahtar and yuklenen and kalan > 0)):
-        if yuklenen.size > 5 * 1024 * 1024:
-            st.error("Dosya 5 MB'tan büyük.")
-        else:
-            with st.spinner("Ekstre okunuyor..."):
-                degerler, hata = yapay_zeka.ekstre_oku(yuklenen.getvalue(), yuklenen.type, anahtar)
-            st.session_state["yz_sayisi"] = st.session_state.get("yz_sayisi", 0) + 1
-            st.session_state["ekstre"] = degerler
-            if hata:
-                st.error(f"Okunamadı: {hata}")
-    if st.session_state.get("ekstre"):
-        adlar = {"toplam_kart_limiti_tl": "Kart limiti", "kart_borcu_tl": "Dönem borcu", "aylik_odenen_tl": "Ödenen tutar"}
-        for sutun, (alan, deger) in zip(st.columns(3), st.session_state["ekstre"].items()):
-            sutun.metric(adlar[alan], f"{deger:,} TL".replace(",", "."))
-        st.button("✅ Doğru, forma aktar", on_click=okunani_forma_aktar, type="primary")
-        st.caption("Aktardıktan sonra **📝 Başvuru** sekmesinde kontrol edip *⚖️ Karar Ver*'e basın.")
-
-    st.divider()
-    st.subheader("📋 Yapay zekâ kredi karnesi")
-    s = st.session_state.get("s")
-    if not s:
-        st.info("Önce **Başvuru** sekmesinde *⚖️ Karar Ver* düğmesine basın.")
-    else:
-        kimlik = (tuple(float(x) for x in s["girdi"].iloc[0]), round(s["risk"], 6), s["ozel"].nihai_karar)
-        if st.button("✨ Karnemi hazırla"):
-            with st.spinner("Karne hazırlanıyor..."):
-                metin, yz, hata = yapay_zeka.karne(baglam_olustur(s), anahtar if kalan > 0 else None)
-            st.session_state["yz_sayisi"] = st.session_state.get("yz_sayisi", 0) + int(yz)
-            st.session_state["karne"] = (kimlik, metin, hata)
-        if st.session_state.get("karne", (None,))[0] == kimlik:
-            _, metin, hata = st.session_state["karne"]
-            with st.container(border=True):
-                st.markdown(metin)
-            if hata:
-                st.caption(f"Yapay zekâya ulaşılamadı ({hata}); hazır karne gösteriliyor.")
-            st.download_button("💾 Karneyi indir", metin, "kredi_karnesi.txt")
 
 # ------------------------------------------------------------------ Toplu tahmin
 with t3:
@@ -1096,3 +1029,95 @@ with t7:
     st.line_chart(tbb.set_index("donem")[["kredi_karti_takip_kisi", "bireysel_kredi_takip_kisi"]])
     st.caption("TBB Risk Merkezi verileri, haber sitesi (alomaliye.com) aktarımıyla. Yalnızca bağlam içindir; "
                "model bu verilerle eğitilmemiştir. Hedef temerrüt oranı olarak yalnızca yukarıdaki BDDK takip oranları kullanılır.")
+
+# ------------------------------------------------------------------ Asistan (sağ üstte açılır)
+with st.container(key="asistan_kutu"), st.popover("💬 Asistana sor"):
+    s = st.session_state.get("s")
+    st.subheader("🤖 Kredi asistanı")
+    if not s:
+        st.info("Önce **Başvuru** sekmesinde *⚖️ Karar Ver* düğmesine basın; sonra sonucunuzla ilgili soru sorabilirsiniz.")
+    else:
+        anahtar = gemini_anahtari()
+        if anahtar:
+            st.caption("Sorunuz, son mesajlarınız, sonuç özetiniz ve kredi seçenekleriniz Google Gemini'ye gönderilir. Ad, kimlik ya da hesap bilgisi yazmayın. "
+                       "Cevaplar hatalı olabilir.")
+        else:
+            st.caption("Hazır cevap modu: sonucunuz hakkındaki temel soruları yanıtlar.")
+        girdi = s["girdi"]
+        duzelt = ((lambda p: taban_orani_duzelt(p, EGITIM_TEMERRUT_ORANI, s["hedef_oran"] / 100)) if s["uyarlandi"] else None)
+        kimlik = (tuple(float(x) for x in girdi.iloc[0]), round(s["risk"], 6))
+        if st.session_state.get("sohbet_kimlik") != kimlik:  # yeni sonuç, yeni sohbet
+            st.session_state["sohbet_kimlik"] = kimlik
+            st.session_state["sohbet"] = []
+        basit = st.toggle("🧒 Basit anlat", key="basit_anlat", help="Yapay zekâ cevapları terimsiz ve kısa olur.")
+        st.caption("İpucu: *\"Her ay 8000 TL ödersem ne olur?\"* ya da *\"6 ay zamanında ödersem?\"* diye sorabilirsiniz.")
+        kutu = st.container(height=300)  # mesajlar üstte, yazma alanı altında
+        with kutu:
+            if not st.session_state["sohbet"]:
+                st.chat_message("assistant").write("Merhaba! Sonucunuzu anlatabilir ya da \"ya şöyle yaparsam?\" senaryolarını hesaplayabilirim.")
+            for q, c in st.session_state["sohbet"]:
+                st.chat_message("user").write(q)
+                st.chat_message("assistant").markdown(c)
+        hazir = None
+        with st.container(horizontal=True):
+            for ornek in ("Neden bu sonuç çıktı?", "Riskimi nasıl düşürürüm?", "Ne kadar kredi alabilirim?"):
+                if st.button(ornek):
+                    hazir = ornek
+        soru = st.chat_input("Sonucunuzla ilgili bir soru yazın", max_chars=500) or hazir
+        if anahtar:
+            ses = st.audio_input("🎙️ Ya da sesli sorun (kayıt Google Gemini'ye gönderilir)")
+            if ses and not soru and st.session_state.get("son_ses") != hash(ses.getvalue()):  # aynı kaydı bir kez işle
+                st.session_state["son_ses"] = hash(ses.getvalue())
+                if st.session_state.get("yz_sayisi", 0) >= 15:
+                    st.warning("Bu oturumdaki yapay zekâ hakkı doldu; sorunuzu yazabilirsiniz.")
+                elif ses.size > 5 * 1024 * 1024:
+                    st.warning("Kayıt çok uzun; daha kısa bir soru kaydedin.")
+                else:
+                    with st.spinner("Sesiniz yazıya dökülüyor..."):
+                        soru, ses_hatasi = yapay_zeka.sesi_yaziya(ses.getvalue(), anahtar)
+                    st.session_state["yz_sayisi"] = st.session_state.get("yz_sayisi", 0) + 1
+                    if ses_hatasi:
+                        st.warning(f"Ses anlaşılamadı ({ses_hatasi}); sorunuzu yazabilirsiniz.")
+        if soru:
+            with kutu:
+                st.chat_message("user").write(soru)
+                bekleme = st.empty()
+                bekleme.caption("⏳ Yanıt hazırlanıyor...")
+            baglam = baglam_olustur(s, basit)
+            hak = st.session_state.get("yz_sayisi", 0)  # herkese açık demoda kota tükenmesin
+            senaryo = senaryo_sorusu.cozumle(soru, girdi, s["kart_limiti"], s["ort_borc"])
+            if senaryo:  # rakamı risk modeli hesaplar, dil modeline bırakılmaz
+                once = koc.risk_hesapla(model, girdi, {}, duzelt) * 100
+                sonra = koc.risk_hesapla(model, girdi, senaryo[1], duzelt) * 100
+                yon = "düşer" if sonra < once - 0.05 else "yükselir" if sonra > once + 0.05 else "belirgin değişmez"
+                cevap, yz, hata = (f"**Senaryo: {senaryo[0]}.** Model riski %{once:.1f} → %{sonra:.1f} ({yon}). "
+                                   "Bu bir benzetimdir; banka onayı sözü değildir."), False, None
+                simdiki = ""
+                if "odeme_orani" in senaryo[1]:
+                    tutar = f"{s['ort_odeme']:,.0f}".replace(",", ".")
+                    simdiki = f"\n\nŞu an formda ayda ortalama **{tutar} TL** ödediğinizi belirttiniz."
+                if basit:
+                    etki = {"düşer": "Bu iyi: ödeyememe ihtimaliniz azalır.", "yükselir": "Dikkat: ödeyememe ihtimaliniz artar.",
+                            "belirgin değişmez": "Yani pek bir şey değişmez."}[yon]
+                    cevap = (f"**{senaryo[0][:1].upper() + senaryo[0][1:]}** olursa: sizin gibi 100 kişiden ödeyemeyen sayısı yaklaşık "
+                             f"**{round(once)}** iken **{round(sonra)}** olur. {etki} (Bu bir tahmindir.)")
+                    if round(once) == round(sonra):
+                        cevap = (f"**{senaryo[0][:1].upper() + senaryo[0][1:]}** olursa pek bir şey değişmez: sizin gibi 100 kişiden "
+                                 f"ödeyemeyen sayısı yine yaklaşık **{round(once)}** olur. (Bu bir tahmindir.)")
+                cevap += simdiki
+            else:
+                cevap, yz, hata = asistan.cevapla(soru, baglam, anahtar if hak < 15 else None,
+                                                 gecmis=[(q, c) for q, c in st.session_state["sohbet"]])
+            st.session_state["yz_sayisi"] = hak + int(yz)
+            if hata:
+                cevap += f"\n\n_Yapay zekâya ulaşılamadı ({hata}); hazır cevap gösteriliyor._"
+            elif anahtar and hak >= 15 and not senaryo:
+                cevap += "\n\n_Bu oturumdaki yapay zekâ soru hakkı doldu; hazır cevap gösteriliyor._"
+            st.session_state["sohbet"].append((soru, cevap))
+            bekleme.empty()
+            with kutu:
+                st.chat_message("assistant").markdown(cevap)
+        if st.session_state["sohbet"]:
+            st.button("🗑️ Sohbeti temizle", on_click=lambda: st.session_state.update(sohbet=[]))
+            st.download_button("💾 Sohbeti indir", "\n\n".join(f"Soru: {q}\nCevap: {c}" for q, c in st.session_state["sohbet"]),
+                               file_name="kredi_asistani_sohbet.txt")

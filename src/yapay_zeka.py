@@ -1,4 +1,4 @@
-"""✨ Yapay Zekâ sekmesi: ekstre görselinden form doldurma ve kişisel kredi karnesi.
+"""Yapay zekâ özellikleri: ekstre görselinden form doldurma ve kişisel kredi karnesi.
 
 Riski ve kararı yine risk modeli verir; dil modeli yalnızca okur ve anlatır. Okunan değerleri kullanıcı onaylar.
 """

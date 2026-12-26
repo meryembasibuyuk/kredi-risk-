@@ -22,7 +22,7 @@ class UygulamaTest(unittest.TestCase):
         self.assertEqual(len(at.exception), 0, [e.message for e in at.exception])
         for profil in ("Ozel sektor calisani", "Yeni mezun"):
             at.selectbox[0].select(profil).run()
-            at.button[0].click().run()
+            at.button(key="karar_ver").click().run()
             self.assertEqual(len(at.exception), 0, [e.message for e in at.exception])
             metin = _tum_metin(at)
             self.assertIn("Karar önerisi", metin)
@@ -33,7 +33,7 @@ class UygulamaTest(unittest.TestCase):
         self.assertEqual(len(at.exception), 0, [e.message for e in at.exception])
         at.selectbox[0].select("Ozel sektor calisani").run()
         at.selectbox[1].select_index(2).run()  # Tayvan eğitim verisi oranı (uyarlama yok)
-        at.button[0].click().run()
+        at.button(key="karar_ver").click().run()
         self.assertEqual(len(at.exception), 0, [e.message for e in at.exception])
         self.assertIn('class="yol"', _tum_metin(at))
         self.assertTrue(len(at.download_button) > 0)
@@ -55,7 +55,7 @@ class UygulamaTest(unittest.TestCase):
     def test_varsayilan_turkiye_hedef_orani_ve_esik(self):
         at = AppTest.from_file(APP, default_timeout=180).run()
         self.assertIn("BDDK takip oranı", at.selectbox[1].options[0])
-        at.button[0].click().run()
+        at.button(key="karar_ver").click().run()
         self.assertEqual(len(at.exception), 0, [e.message for e in at.exception])
         metin = _tum_metin(at)
         self.assertIn("karar eşikleri bu orana göre hesaplandı", metin)
@@ -86,3 +86,19 @@ def test_uc_kredi_turu_hesaplanir():
         assert "Aylık taksit" in [m.label for m in at.metric]
     at.number_input(key="tutar_Taşıt").set_value(800_000).run()
     assert any("En fazla" in e.value for e in at.error)
+
+
+def test_asistan_ayri_sekme_degil_ve_bankalar_teklif_gosterir():
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    assert not at.exception
+    sekmeler = [t.label for t in at.tabs]
+    assert not any("Asistan" in e or "Yapay Zekâ" in e for e in sekmeler)
+    assert "✅ Bana uygun mu?" in sekmeler
+    assert any("En uygun 3 teklif" in m.value for m in at.markdown)
+
+
+def test_sifirlama_yapay_zeka_hakkini_yenilemez():
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    at.session_state["yz_sayisi"] = 7
+    [b for b in at.button if "sıfırla" in b.label][0].click().run()
+    assert at.session_state["yz_sayisi"] == 7
