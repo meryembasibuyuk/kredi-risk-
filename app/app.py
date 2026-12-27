@@ -1165,11 +1165,6 @@ with st.container(key="ust_araclar", horizontal=True):
             st.image(ASISTAN_RESMI, width=52)
             st.markdown("**Kredi asistanı**  \nSize nasıl yardımcı olabilirim?", width="content")
         anahtar = gemini_anahtari()
-        if anahtar:
-            st.caption("Sorunuz, son mesajlarınız ve varsa sonuç özetiniz Google Gemini'ye gönderilir. Ad, kimlik ya da hesap "
-                       "bilgisi yazmayın. Cevaplar hatalı olabilir.")
-        else:
-            st.caption("Hazır cevap modu: temel soruları yanıtlar.")
         girdi = s["girdi"] if s else None
         duzelt = risk_duzeltici(s) if s else None
         kimlik = (tuple(float(x) for x in girdi.iloc[0]), round(s["risk"], 6)) if s else None
@@ -1177,9 +1172,13 @@ with st.container(key="ust_araclar", horizontal=True):
             st.session_state["sohbet_kimlik"] = kimlik
             st.session_state["sohbet"] = []
         basit = st.toggle("🧒 Basit anlat", key="basit_anlat", help="Yapay zekâ cevapları terimsiz ve kısa olur.")
-        if s:
-            st.caption("İpucu: *\"Her ay 8000 TL ödersem ne olur?\"* ya da *\"6 ay zamanında ödersem?\"* diye sorabilirsiniz.")
-        kutu = st.container(height=300)  # mesajlar üstte, yazma alanı altında
+        hazir = None
+        with st.container(horizontal=True):
+            for ornek in (("Neden bu sonuç çıktı?", "Riskimi nasıl düşürürüm?", "Ne kadar kredi alabilirim?") if s else
+                  ("Asgari ödeme nedir?", "Findeks notu nedir?", "Konut kredisinde ne kadar çekerim?")):
+                if st.button(ornek):
+                    hazir = ornek
+        kutu = st.container(height=250)  # cevap, yazma ve ses alanının hemen üstünde görünsün
         with kutu:
             if not st.session_state["sohbet"]:
                 st.chat_message("assistant", avatar=ASISTAN_RESMI).write(
@@ -1189,27 +1188,23 @@ with st.container(key="ust_araclar", horizontal=True):
             for q, c in st.session_state["sohbet"]:
                 st.chat_message("user").write(q)
                 st.chat_message("assistant", avatar=ASISTAN_RESMI).markdown(c)
-        hazir = None
-        with st.container(horizontal=True):
-            for ornek in (("Neden bu sonuç çıktı?", "Riskimi nasıl düşürürüm?", "Ne kadar kredi alabilirim?") if s else
-                  ("Asgari ödeme nedir?", "Findeks notu nedir?", "Konut kredisinde ne kadar çekerim?")):
-                if st.button(ornek):
-                    hazir = ornek
         soru = st.chat_input("Bir soru yazın", max_chars=500) or hazir
         if anahtar:
             ses = st.audio_input("🎙️ Ya da sesli sorun (kayıt Google Gemini'ye gönderilir)")
             if ses and not soru and st.session_state.get("son_ses") != hash(ses.getvalue()):  # aynı kaydı bir kez işle
                 st.session_state["son_ses"] = hash(ses.getvalue())
                 if st.session_state.get("yz_sayisi", 0) >= 15:
-                    st.warning("Bu oturumdaki yapay zekâ hakkı doldu; sorunuzu yazabilirsiniz.")
+                    kutu.warning("Bu oturumdaki yapay zekâ hakkı doldu; sorunuzu yazabilirsiniz.")
                 elif ses.size > 5 * 1024 * 1024:
-                    st.warning("Kayıt çok uzun; daha kısa bir soru kaydedin.")
+                    kutu.warning("Kayıt çok uzun; daha kısa bir soru kaydedin.")
                 else:
-                    with st.spinner("Sesiniz yazıya dökülüyor..."):
+                    with kutu, st.spinner("Sesiniz yazıya dökülüyor..."):
                         soru, ses_hatasi = yapay_zeka.sesi_yaziya(ses.getvalue(), anahtar)
                     st.session_state["yz_sayisi"] = st.session_state.get("yz_sayisi", 0) + 1
                     if ses_hatasi:
-                        st.warning(f"Ses anlaşılamadı ({ses_hatasi}); sorunuzu yazabilirsiniz.")
+                        kutu.warning(f"Ses anlaşılamadı ({ses_hatasi}); sorunuzu yazabilirsiniz.")
+                    elif not soru:
+                        kutu.warning("Kayıtta bir soru duyulamadı; tekrar deneyin ya da yazın.")
         if soru:
             with kutu:
                 st.chat_message("user").write(soru)
@@ -1249,6 +1244,13 @@ with st.container(key="ust_araclar", horizontal=True):
             bekleme.empty()
             with kutu:
                 st.chat_message("assistant", avatar=ASISTAN_RESMI).markdown(cevap)
+        if s:
+            st.caption("İpucu: *\"Her ay 8000 TL ödersem ne olur?\"* ya da *\"6 ay zamanında ödersem?\"* diye sorabilirsiniz.")
+        if anahtar:
+            st.caption("Sorunuz, son mesajlarınız ve varsa sonuç özetiniz Google Gemini'ye gönderilir. Ad, kimlik ya da hesap "
+                       "bilgisi yazmayın. Cevaplar hatalı olabilir.")
+        else:
+            st.caption("Hazır cevap modu: temel soruları yanıtlar.")
         if st.session_state["sohbet"]:
             st.button("🗑️ Sohbeti temizle", on_click=lambda: st.session_state.update(sohbet=[]))
             st.download_button("💾 Sohbeti indir", "\n\n".join(f"Soru: {q}\nCevap: {c}" for q, c in st.session_state["sohbet"]),
