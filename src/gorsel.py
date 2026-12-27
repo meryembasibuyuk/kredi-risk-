@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from turkce import yuzde
+
 
 def daha_riskli_orani(p_kisi: float, p_musteriler) -> int:
     """Test müşterilerinin yüzde kaçının riski bu kişiden yüksek (ham olasılıklar; uyarlama sıralamayı değiştirmez)."""
@@ -19,7 +21,7 @@ def yuz_kisi_html(risk: float, renk: str) -> str:
 
 def siralama_html(oran: int) -> str:
     return (f'<div class="kutu"><p>Kimlerden daha güvenlisiniz?</p><p class="buyuk">%{oran}</p>'
-            f'<p>Test verisindeki müşterilerin %{oran}\'inin model riski sizinkinden yüksek.</p>'
+            f'<p>Test verisindeki müşterilerin {yuzde(oran, "tamlayan")} model riski sizinkinden yüksek.</p>'
             f'<div class="serit"><span style="width:{oran}%"></span></div>'
             '<p class="not">Kıyas grubu: Tayvan verisindeki 6.000 test müşterisi.</p></div>')
 

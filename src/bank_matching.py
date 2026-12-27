@@ -77,6 +77,12 @@ def taksit_hesapla(tutar: float, aylik_faiz_yuzde: float, vade_ay: int) -> float
     return tutar * r / (1 - (1 + r) ** (-vade_ay))
 
 
+def tahmini_taksit(tutar: float, vade_ay: int) -> float:
+    """Bankaların referans faizlerinin ortancasıyla (vergiler dahil) yaklaşık aylık taksit."""
+    faiz = float(banka_yukle()["referans_faiz_yuzde"].median())
+    return taksit_hesapla(tutar, faiz * VERGI_CARPANI, vade_ay)
+
+
 def odeme_plani(tutar: float, aylik_faiz_yuzde: float, vade_ay: int,
                 vergi_carpani: float = VERGI_CARPANI) -> pd.DataFrame:
     """Eşit taksitli kredinin ay ay dökümü; KKDF ve BSMV dahil, masraf ve sigorta hariç."""

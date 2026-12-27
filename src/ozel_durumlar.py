@@ -65,6 +65,7 @@ def durumlari_bul(
     gecikmis_borc_tl: float = 0.0,
     mevcut_aylik_taksit_tl: float = 0.0,
     aylik_gelir_tl: float = 0.0,
+    istenen_taksit_tl: float = 0.0,
     ayar: OzelDurumAyarlari = OzelDurumAyarlari(),
 ) -> OzelDurumSonucu:
     """Girdiye uyan özel durumları bulur ve karar önerisine en fazla bir kademe etki eder."""
@@ -103,6 +104,19 @@ def durumlari_bul(
             f"Mevcut aylık taksit ödemeleriniz ({_tl(mevcut_aylik_taksit_tl)}) aylık net gelirinizin "
             f"({_tl(aylik_gelir_tl)}) %{ayar.azami_borc_gelir_orani * 100:.0f}'sinden fazla. Model geliri görmediği için "
             "bu kural uygulanır: otomatik onay verilmez, başvuru uzman tarafından incelenir.",
+            "sertlestir"))
+        if nihai == "Onayla":
+            nihai = "Manuel İnceleme"
+
+    # İstenen kredi: model istenen tutarı da görmez; yeni taksit gelire sığmıyorsa otomatik onay verilmez.
+    elif istenen_taksit_tl > 0 and (mevcut_aylik_taksit_tl + istenen_taksit_tl
+                                    > ayar.azami_borc_gelir_orani * max(aylik_gelir_tl, 0.0)):
+        durumlar.append(OzelDurum(
+            "istenen_taksit_yuksek", "İstenen kredi gelire göre yüksek",
+            f"İstediğiniz kredinin tahmini aylık taksiti ({_tl(istenen_taksit_tl)}) mevcut taksitlerinizle birlikte "
+            f"aylık net gelirinizin ({_tl(aylik_gelir_tl)}) %{ayar.azami_borc_gelir_orani * 100:.0f}'sinden fazla. "
+            "Model istenen tutarı görmediği için bu kural uygulanır: otomatik onay verilmez. Tutarı azaltmayı ya da "
+            "vadeyi uzatmayı deneyin.",
             "sertlestir"))
         if nihai == "Onayla":
             nihai = "Manuel İnceleme"

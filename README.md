@@ -125,7 +125,7 @@ Sistem, Streamlit ile geliştirilmiş bir web arayüzü sunar (`streamlit run ap
 - Banka karşılaştırmasında aylık taksit ve toplam geri ödeme grafikleri
 - "Model hakkında" sekmesinde ROC eğrisi ve karar bölgelerinin gerçek temerrüt oranları; "Türkiye görünümü" sekmesinde duyarlılık analizi
 - Kredi kartı ve kredi talebi bilgi formu (örnek sentetik profillerle)
-- "⚖️ Karar Ver" düğmesi ve açıklanabilir özel durum kuralları (unutulan küçük borç, ağır gecikme, yüksek borç yükü; `src/ozel_durumlar.py`)
+- "⚖️ Karar Ver" düğmesi ve açıklanabilir özel durum kuralları (unutulan küçük borç, ağır gecikme, yüksek borç yükü, gelire göre yüksek kredi talebi; `src/ozel_durumlar.py`)
 - İsteğe bağlı kullanıcı girişi ve başvuru geçmişi (`src/kullanici.py`)
 - Adımlı form ve sekmeli sonuç ekranı; "100 kişiden kaçı" görseli ve müşteri sıralaması (`src/gorsel.py`)
 - 💬 Asistana sor (sağ üstte açılır, `src/asistan.py`): Streamlit Secrets'ta `GEMINI_API_KEY` tanımlıysa Gemini ile, yoksa hazır cevaplarla çalışır

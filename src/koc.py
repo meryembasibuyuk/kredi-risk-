@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from senaryo import gecikmesiz_aylar
+from turkce import yuzde
 
 _GECIKME = ["gecikme_sayisi", "en_uzun_gecikme", "son_ay_gecikme"]
 
@@ -42,7 +43,7 @@ def _adaylar(girdi, kart_limiti: float, durum: dict):
                {"limit_kullanim_orani": hedef})
     if odeme < 0.95:
         hedef = min(1.0, odeme + 0.3)
-        yield ("odeme", f"Ekstrenin en az %{hedef * 100:.0f}'ini ödeyin (ayda yaklaşık {_tl(hedef * limit * kart_limiti)})",
+        yield ("odeme", f"Ekstrenin en az {yuzde(hedef * 100)} ödeyin (ayda yaklaşık {_tl(hedef * limit * kart_limiti)})",
                {"odeme_orani": hedef})
 
 

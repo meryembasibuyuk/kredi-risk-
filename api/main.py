@@ -24,6 +24,7 @@ KOK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(KOK, "src"))
 
 import analiz  # noqa: E402
+import bank_matching  # noqa: E402
 import ozel_durumlar  # noqa: E402
 import xai  # noqa: E402
 from decision_support import (EGITIM_TEMERRUT_ORANI, MODEL_YOLU, OOF_YOLU, bddk_takip_tablosu,  # noqa: E402
@@ -45,6 +46,8 @@ class Basvuru(BaseModel):
     gecikmis_borc: float = Field(0, ge=0)
     aylik_gelir: float = Field(0, ge=0)
     mevcut_taksit: float = Field(0, ge=0)
+    istenen_tutar: float = Field(0, ge=0, description="İstenen kredi tutarı (TL); 0 ise gelir kuralı uygulanmaz")
+    vade: int = Field(24, ge=3, le=36)
 
     @model_validator(mode="after")
     def gecikme_tutarli(self):
@@ -100,7 +103,8 @@ def tahmin(b: Basvuru) -> Sonuc:
         karar=karar_ver(risk, esik_onay, esik_red), gecikme_sayisi=b.gecikme_sayisi,
         en_uzun_gecikme=b.en_uzun_gecikme, odeme_orani=float(girdi["odeme_orani"].iloc[0]),
         limit_kullanim_orani=float(girdi["limit_kullanim_orani"].iloc[0]), kart_limiti=b.kart_limiti,
-        gecikmis_borc_tl=b.gecikmis_borc, mevcut_aylik_taksit_tl=b.mevcut_taksit, aylik_gelir_tl=b.aylik_gelir)
+        gecikmis_borc_tl=b.gecikmis_borc, mevcut_aylik_taksit_tl=b.mevcut_taksit, aylik_gelir_tl=b.aylik_gelir,
+        istenen_taksit_tl=bank_matching.tahmini_taksit(b.istenen_tutar, b.vade) if b.istenen_tutar else 0.0)
     etki = xai.shap_etkileri(model, girdi, referans, uyarla)
     return Sonuc(risk=round(risk, 4), karar=ozel.nihai_karar, model_karari=ozel.model_karari,
                  ozel_durumlar=[d.ad for d in ozel.durumlar],

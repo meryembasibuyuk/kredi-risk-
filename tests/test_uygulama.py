@@ -110,3 +110,15 @@ def test_hizli_islem_dugmesi_bankalar_sekmesini_acar():
     assert not at.exception
     assert at.session_state["sekme"] == "🏛️ Bankalar"
     assert at.session_state["kredi_turu"] == "Konut"
+
+
+def test_gelire_sigmayan_kredi_otomatik_onaylanmaz():
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    [n for n in at.number_input if n.label.startswith("Aylık net gelir (TL)")][0].set_value(0)
+    at.run()
+    at.button(key="karar_ver").click().run()
+    assert not at.exception
+    assert at.session_state["s"]["ozel"].nihai_karar == "Manuel İnceleme"
+    at.button(key="bankalara_git").click().run()
+    assert not at.exception
+    assert at.session_state["banka_sekme"] == "✅ Bana uygun mu?"

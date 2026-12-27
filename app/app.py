@@ -33,6 +33,7 @@ from onay_plani import onay_plani  # noqa: E402
 from oneri import hedef_bolge_esigi, onay_yollari  # noqa: E402
 from rapor import pdf_raporu  # noqa: E402
 from senaryo import gecikmesiz_aylar  # noqa: E402
+from turkce import yuzde  # noqa: E402
 
 ADLAR = {"limit_kullanim_orani": "Limit kullanımı", "odeme_orani": "Ödeme oranı",
          "gecikme_sayisi": "Gecikilen ay sayısı", "en_uzun_gecikme": "En uzun gecikme",
@@ -268,8 +269,12 @@ def risk_karti(risk: float, karar: str, esik_onay: float, esik_red: float, ozel_
 SEKMELER = ["📝 Başvuru", "🏛️ Bankalar", "🔍 Model", "⚙️ Diğer"]
 
 
-def sekmeye_git(sekme, kredi_turu=None):
+BANKA_HESAP, BANKA_UYGUN = "🧮 Kredi hesapla", "✅ Bana uygun mu?"
+
+
+def sekmeye_git(sekme, kredi_turu=None, banka_sekmesi=BANKA_HESAP):
     st.session_state["sekme"] = sekme
+    st.session_state["banka_sekme"] = banka_sekmesi
     if kredi_turu:
         st.session_state["kredi_turu"] = kredi_turu
 
@@ -459,7 +464,8 @@ with t1:
             karar=karar_ver(risk, esik_onay, esik_red), gecikme_sayisi=gecikme_sayisi, en_uzun_gecikme=en_uzun,
             odeme_orani=float(girdi["odeme_orani"].iloc[0]), limit_kullanim_orani=float(girdi["limit_kullanim_orani"].iloc[0]),
             kart_limiti=kart_limiti, gecikmis_borc_tl=gecikmis_borc,
-            mevcut_aylik_taksit_tl=mevcut_borc, aylik_gelir_tl=aylik_gelir)
+            mevcut_aylik_taksit_tl=mevcut_borc, aylik_gelir_tl=aylik_gelir,
+            istenen_taksit_tl=bank_matching.tahmini_taksit(istenen_tutar, vade))
         st.session_state["s"]["ozel"] = ozel
         if st.session_state.get("kullanici"):
             kullanici.gecmise_ekle(st.session_state["kullanici"], risk, ozel.model_karari, ozel.nihai_karar,
@@ -512,6 +518,8 @@ with t1:
             etki = analiz.aciklama(model, girdi, X_test)
             kaynak = "medyan referanslı etki"
         nedenler = aciklama_metni(etki, girdi, ilk=1)
+        st.button("🏛️ Bu sonuca göre bankaları gör", on_click=sekmeye_git, args=(SEKMELER[1], None, BANKA_UYGUN),
+                  key="bankalara_git", width="stretch")
         s_neden, s_yap, s_karne, s_kart, s_dene, s_detay = st.tabs(
             ["🔎 Neden?", "🧭 Ne yapmalıyım?", "📋 Karne", "🇹🇷 Kart kuralları", "🎚️ Dene", "🔬 Detay"])
         with s_karne:
@@ -827,7 +835,7 @@ def kredi_hesaplayici(s):
 
 with t2:
     s = st.session_state.get("s")
-    b_hesap, b_uygun = st.tabs(["🧮 Kredi hesapla", "✅ Bana uygun mu?"])
+    b_hesap, b_uygun = st.tabs([BANKA_HESAP, BANKA_UYGUN], key="banka_sekme", on_change="rerun")
     with b_hesap:
         kredi_hesaplayici(s)
 
@@ -1023,8 +1031,8 @@ with t4:
                  hide_index=True)
     yok, var = ht.iloc[1], ht.iloc[2]
     st.warning(f"**En önemli zayıflık:** model büyük ölçüde gecikme geçmişine bakıyor. Gecikmesi olmayanlarda temerrütlerin "
-               f"yalnızca %{yok['Yakalanan temerrüt'] * 100:.0f}'ini yakalıyor; gecikmesi olanlarda ise ödeyenlerin "
-               f"%{var['Yanlış alarm'] * 100:.0f}'ine yanlış alarm veriyor. İyileştirme için gelir, borçluluk ve daha uzun "
+               f"yalnızca {yuzde(yok['Yakalanan temerrüt'] * 100)} yakalıyor; gecikmesi olanlarda ise ödeyenlerin "
+               f"{yuzde(var['Yanlış alarm'] * 100, 'yonelme')} yanlış alarm veriyor. İyileştirme için gelir, borçluluk ve daha uzun "
                "ödeme geçmişi gibi ek veriler gerekir.")
     st.caption(f"Test verisi, onay eşiği {ESIK_ONAY:.2f} (Tayvan ölçeği). 'Riskli' = otomatik onay almayan.")
 
