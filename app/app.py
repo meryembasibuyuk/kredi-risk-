@@ -394,6 +394,15 @@ with t1:
     def unutulan_ornegi_yukle():
         sifirla()
         st.session_state["ornek"] = True
+        st.session_state["otomatik"] = True
+
+    def senaryo_yukle(profil, tutar=None):
+        """Hazır örneği doldurur ve hemen değerlendirir (demo için)."""
+        sifirla()
+        st.session_state[f"profil{st.session_state['tur']}"] = profil
+        if tutar:
+            st.session_state["demo_tutar"] = tutar
+        st.session_state["otomatik"] = True
 
     def okunani_forma_aktar():
         degerler = st.session_state["ekstre"]
@@ -424,6 +433,14 @@ with t1:
             for sutun, (alan, deger) in zip(st.columns(3), st.session_state["ekstre"].items()):
                 sutun.metric(adlar[alan], f"{deger:,} TL".replace(",", "."))
             st.button("✅ Doğru, forma aktar", on_click=okunani_forma_aktar, type="primary")
+
+    with st.container(border=True):
+        st.markdown("**🎬 Tek tıkla dene** · örnek kişi doldurulur ve sonuç hemen hesaplanır")
+        with st.container(horizontal=True, key="senaryolar"):
+            st.button("✅ Düzenli ödeyen", on_click=senaryo_yukle, args=("Guvenli profil",), key="senaryo_guvenli")
+            st.button("⚠️ Sürekli geciken", on_click=senaryo_yukle, args=("Riskli profil",), key="senaryo_riskli")
+            st.button("🧾 Küçük borcunu unutan", on_click=unutulan_ornegi_yukle, key="ornek_unutulan")
+            st.button("💸 Geliri yetmeyen", on_click=senaryo_yukle, args=("Yeni mezun", 500_000), key="senaryo_gelir")
 
     tur = st.session_state.get("tur", 0)
     secim = st.selectbox("Örnek profil (sentetik)", ["Kendim gireceğim", *profiller["profil"]], key=f"profil{tur}")
@@ -457,7 +474,7 @@ with t1:
         k1, k2 = st.columns(2)
         with k1:
             aylik_gelir = st.number_input("Aylık net gelir (TL)", min_value=0, value=v("aylik_gelir_tl", 40000), step=1000, key=f"ag{secim}{tur}")
-            istenen_tutar = st.number_input("İstediğiniz kredi tutarı (TL)", min_value=1000, value=50000, step=1000, key=f"it{tur}")
+            istenen_tutar = st.number_input("İstediğiniz kredi tutarı (TL)", min_value=1000, value=st.session_state.get("demo_tutar", 50000), step=1000, key=f"it{tur}")
             vade = st.slider("İstediğiniz vade (ay)", 3, 36, 24, key=f"vd{tur}")
         with k2:
             mevcut_borc = st.number_input("Mevcut aylık kredi/kart taksit ödemeleriniz (TL)", min_value=0, value=0, step=500, key=f"mb{tur}")
@@ -497,7 +514,8 @@ with t1:
             "Türkiye'de de aynı olduğu varsayılır; takip oranı ile modelin 'bir sonraki ay temerrüt' tanımı birebir aynı değildir."
         )
 
-    if st.button("⚖️ Karar Ver", type="primary", width="stretch", key="karar_ver"):
+    basildi = st.button("⚖️ Karar Ver", type="primary", width="stretch", key="karar_ver")
+    if st.session_state.pop("otomatik", False) or basildi:
         girdi = kullanici_ozellikleri(kart_limiti, ort_borc, ort_odeme, gecikme_sayisi, en_uzun, son_ay, yas)
         ham_risk = float(model.predict_proba(girdi)[0, 1])
         uyarlandi = abs(hedef_oran - round(EGITIM_TEMERRUT_ORANI * 100, 1)) > 1e-9  # ekrandaki varsayılan değer değiştiyse
@@ -520,9 +538,7 @@ with t1:
             kullanici.gecmise_ekle(st.session_state["kullanici"], risk, ozel.model_karari, ozel.nihai_karar,
                                    {"istenen_tutar": istenen_tutar, "vade": vade})
 
-    b1, b2 = st.columns(2)
-    b1.button("↺ Formu sıfırla", on_click=sifirla)
-    b2.button("🧾 Unutulan küçük borç örneği", on_click=unutulan_ornegi_yukle, key="ornek_unutulan")
+    st.button("↺ Formu sıfırla", on_click=sifirla)
 
     s = st.session_state.get("s")
     if s:
@@ -683,7 +699,8 @@ with t1:
                        for c, v in zip(OZELLIK_SIRASI, degerler)]
         st.download_button(
             "📄 PDF raporu indir",
-            pdf_raporu(risk, karar, RENK[karar][0], e_onay, e_red, aciklama_metni(etki, girdi), oneriler, basvuru, gostergeler),
+            pdf_raporu(risk, karar, RENK[karar][0], e_onay, e_red, aciklama_metni(etki, girdi), oneriler, basvuru, gostergeler,
+                       [f"{d.ad}: {d.aciklama}" for d in ozel.durumlar]),
             "karar_raporu.pdf", "application/pdf", on_click="ignore", width="stretch")
 
         with s_yap:

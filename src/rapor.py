@@ -87,7 +87,7 @@ class _Gosterge(Flowable):
 
 def pdf_raporu(risk: float, karar: str, renk: str, esik_onay: float, esik_red: float,
                nedenler: str, oneriler: list[str], basvuru: list[tuple[str, str]],
-               gostergeler: list[tuple[str, str]]) -> bytes:
+               gostergeler: list[tuple[str, str]], ozel_durumlar: list[str] | None = None) -> bytes:
     simdi = datetime.now(ZoneInfo("Europe/Istanbul"))
     ozet = hashlib.sha256(repr((risk, basvuru, gostergeler)).encode()).hexdigest()[:6].upper()
     rapor_no = f"KRD-{simdi:%Y%m%d}-{ozet}"
@@ -134,6 +134,8 @@ def pdf_raporu(risk: float, karar: str, renk: str, esik_onay: float, esik_red: f
             _bolum("3. MODELE GİREN GÖSTERGELER"), _ikili(gostergeler),
             _bolum("4. KARARI ETKİLEYEN FAKTÖRLER"),
             _tablo([[_p(s)] for s in nedenler.split("\n\n")], [1]),
+            *([_bolum("ÖZEL DURUM KURALLARI (model sonucuna ek)"), _tablo([[_p(o)] for o in ozel_durumlar], [1])]
+              if ozel_durumlar else []),
             _bolum("5. ÖNERİLER"),
             _tablo([[_p(f"{i}. {o}")] for i, o in enumerate(oneriler, 1)], [1])]
 

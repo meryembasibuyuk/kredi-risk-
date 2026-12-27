@@ -126,13 +126,14 @@ Sistem, Streamlit ile geliştirilmiş bir web arayüzü sunar (`streamlit run ap
 - "Model hakkında" sekmesinde ROC eğrisi ve karar bölgelerinin gerçek temerrüt oranları; "Türkiye görünümü" sekmesinde duyarlılık analizi
 - Kredi kartı ve kredi talebi bilgi formu (örnek sentetik profillerle)
 - "⚖️ Karar Ver" düğmesi ve açıklanabilir özel durum kuralları (unutulan küçük borç, ağır gecikme, yüksek borç yükü, gelire göre yüksek kredi talebi; `src/ozel_durumlar.py`)
+- 🎬 Tek tıkla demo senaryoları (düzenli ödeyen, sürekli geciken, küçük borcunu unutan, geliri yetmeyen)
 - İsteğe bağlı kullanıcı girişi ve başvuru geçmişi (`src/kullanici.py`)
 - Adımlı form ve sekmeli sonuç ekranı; "100 kişiden kaçı" görseli ve müşteri sıralaması (`src/gorsel.py`)
 - 💬 Asistana sor (sağ üstte açılır, `src/asistan.py`): Streamlit Secrets'ta `GEMINI_API_KEY` tanımlıysa Gemini ile, yoksa hazır cevaplarla çalışır
 - 📸 Ekstre fotoğrafından form doldurma (Başvuru, Gemini anahtarı gerekir) ve 📋 kredi karnesi (sonuç bölümü), `src/yapay_zeka.py`
 - 🏛️ Bankalar: İhtiyaç/Konut/Taşıt hesaplama, en uygun 3 teklif ve "Bana uygun mu?" ön uygunluk
 - 🧮 İhtiyaç, konut ve taşıt kredisi hesaplama (yasal sınırlar, banka karşılaştırması, ödeme planı)
-- 🎙️ Sesli soru (Gemini anahtarı gerekir) ve kenar çubuğunda canlı demo QR kodu
+- 🎙️ Sesli soru (Gemini anahtarı gerekir) ve ⚙️ Diğer bölümünde canlı demo QR kodu
 - Kredi koçu: riski en çok düşüren 3 görev ve ilerleme takibi (`src/koc.py`)
 - Kredi sihirbazı: vadeye göre alınabilecek azami tutar ve taksit
 - "Kaç ayda onay bölgesine girerim?" planı (`src/onay_plani.py`) ve risk geçmişi grafiği

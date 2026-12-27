@@ -131,3 +131,16 @@ def test_asistan_sonuc_olmadan_genel_soruyu_yanitlar():
     assert "%20" in at.chat_message[-1].markdown[0].value
     at.chat_input[0].set_value("neden?").run()
     assert "Karar Ver" in at.chat_message[-1].markdown[0].value
+
+
+def test_tek_tik_senaryolari_sonuc_uretir():
+    beklenen = {"senaryo_guvenli": "Onayla", "senaryo_riskli": "Manuel İnceleme",
+                "ornek_unutulan": "Onayla", "senaryo_gelir": "Manuel İnceleme"}
+    at = AppTest.from_file(APP, default_timeout=180).run()
+    for anahtar, karar in beklenen.items():
+        at.button(key=anahtar).click().run()
+        assert not at.exception
+        assert at.session_state["s"]["ozel"].nihai_karar == karar, anahtar
+    assert at.session_state["s"]["istenen_tutar"] == 500_000
+    at.button(key="senaryo_guvenli").click().run()
+    assert at.session_state["s"]["istenen_tutar"] == 50_000

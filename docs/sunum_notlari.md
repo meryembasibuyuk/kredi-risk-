@@ -2,19 +2,17 @@
 
 ## Demo akışı (yaklaşık 3-4 dakika)
 
-1. **Güvenli profil** seçip **⚖️ Karar Ver**: risk yaklaşık %2, Onayla. "Başlıca nedenler" ve "SHAP nedir?" bölümünü gösterin.
-2. **🧾 Unutulan küçük borç örneği** → **⚖️ Karar Ver**: model yaklaşık %18 ile Manuel İnceleme der, kural Onayla'ya yumuşatır.
-3. **Riskli profil** → **⚖️ Karar Ver**: model yaklaşık %34 ile Manuel İnceleme der. "Kaç ayda onay bölgesine girerim?" planını açın.
-4. **🏛️ Bankalar** sekmesi: ön uygunluk tablosu ve kredi sihirbazı.
-5. **🔍 Model** sekmesi: algoritma karşılaştırması, ROC, kalibrasyon.
-6. Zaman kalırsa kenar çubuğundan giriş yapıp risk geçmişini gösterin.
+Başvuru bölümündeki **🎬 Tek tıkla dene** düğmeleri örnek kişiyi doldurur ve sonucu hemen hesaplar.
 
-## Yeni özellikler (demoda 1 dakika)
-
-- **Kredi koçu** (Ne yapmalıyım? sekmesi): riski en çok düşüren görevler ve ilerleme çubuğu.
-- **Kredi sihirbazı** (Bankalar sekmesi): vadeye göre hesaplanan üst sınır ve taksit.
-- **Asistana sor** (sağ üstteki düğme): "Ne kadar kredi alabilirim?" → "Peki 24 ay için?" → "6 ay zamanında ödersem?" sorularını sorun.
-  "Basit anlat" seçeneğini gösterin. İnternet ya da Gemini takılırsa hazır cevaplar çalışır.
+1. **✅ Düzenli ödeyen**: risk yaklaşık %2, Onayla. "Neden?" sekmesini ve SHAP açıklamasını gösterin.
+2. **🧾 Küçük borcunu unutan**: model yaklaşık %18 ile Manuel İnceleme der, kural Onayla'ya yumuşatır.
+3. **💸 Geliri yetmeyen**: model %2 ile Onayla der ama 500.000 TL'lik taksit gelire sığmadığı için Manuel İnceleme olur.
+   "Model geliri görmez, bunu açık bir kural yapar" deyin.
+4. **⚠️ Sürekli geciken**: yaklaşık %34, Manuel İnceleme. "Ne yapmalıyım?" sekmesini açın.
+5. **🏛️ Bu sonuca göre bankaları gör**, ardından **Kredi hesapla** (İhtiyaç / Konut / Taşıt, en uygun 3 teklif).
+6. Sağ üstten **Asistana sor**: "Riskimi nasıl düşürürüm?" → "6 ay zamanında ödersem?" İnternet ya da Gemini takılırsa
+   hazır cevaplar çalışır.
+7. Zaman kalırsa **PDF raporu**, **🔍 Model** (ROC, kalibrasyon) ve **Giriş** ile risk geçmişi.
 
 ## Olası sorular
 
@@ -43,8 +41,6 @@ Tayvan ölçeğinde yaklaşık %70 olan risk %34 görünür, Reddet eşiği ise 
 özel durum kuralı otomatik onayı engeller. %50 sınırı bir referans varsayımdır (Akbank'ın yayımladığı değer).
 
 **Bankalar onaylar mı?** Bilemeyiz. Banka kriterleri gizlidir; tablo yalnızca yayımlanmış şartlara dayalı ön değerlendirmedir.
-
-**Parolalar güvenli mi?** Düz metin saklanmaz (tuzlu PBKDF2). Yine de prototiptir ve kayıtlar sunucuda kalıcı olmayabilir.
 
 **Sırada ne var?** Kalıcı veritabanı, mobil uygulama, gerçek Türkiye verisiyle doğrulama.
 
