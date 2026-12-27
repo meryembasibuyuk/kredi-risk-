@@ -122,3 +122,12 @@ def test_gelire_sigmayan_kredi_otomatik_onaylanmaz():
     at.button(key="bankalara_git").click().run()
     assert not at.exception
     assert at.session_state["banka_sekme"] == "✅ Bana uygun mu?"
+
+
+def test_asistan_sonuc_olmadan_genel_soruyu_yanitlar():
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    at.chat_input[0].set_value("Asgari ödeme nedir?").run()
+    assert not at.exception
+    assert "%20" in at.chat_message[-1].markdown[0].value
+    at.chat_input[0].set_value("neden?").run()
+    assert "Karar Ver" in at.chat_message[-1].markdown[0].value

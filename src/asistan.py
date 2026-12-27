@@ -55,6 +55,8 @@ def yerel_cevap(soru: str, baglam: dict) -> str:
     for anahtarlar, cevap in _KONULAR:
         if not any(a in q for a in anahtarlar):
             continue
+        if "risk" not in baglam and cevap in ("secenek", "nedenler", "gorevler", "sonuc"):
+            return "Bunu size özel söyleyebilmem için önce **Başvuru** bölümünde *⚖️ Karar Ver* düğmesine basın."
         if cevap == "secenek":
             liste = baglam.get("kredi_secenekleri")
             if not liste:
@@ -70,6 +72,9 @@ def yerel_cevap(soru: str, baglam: dict) -> str:
         if cevap == "sonuc":
             return f"Temerrüt riskiniz yaklaşık %{baglam['risk']}, karar önerisi: **{baglam['karar']}**. Bu gerçek bir banka kararı değildir."
         return cevap
+    if "risk" not in baglam:
+        return ("Bu soruya hazır bir cevabım yok. Şunları sorabilirsiniz:\n\n- Asgari ödeme nedir?\n- Findeks notu nedir?\n"
+                "- Konut ya da taşıt kredisinde ne kadar çekebilirim?")
     return ("Bu soruya hazır bir cevabım yok. Şunları deneyebilirsiniz:\n\n- Neden bu sonuç çıktı?\n- Riskimi nasıl düşürürüm?\n"
             "- 3 ay gecikirsem ne olur?\n- Borcumun yarısını ödersem?")
 
