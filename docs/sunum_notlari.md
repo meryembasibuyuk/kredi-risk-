@@ -47,3 +47,7 @@ Tayvan ölçeğinde yaklaşık %70 olan risk %34 görünür, Reddet eşiği ise 
 **Parolalar güvenli mi?** Düz metin saklanmaz (tuzlu PBKDF2). Yine de prototiptir ve kayıtlar sunucuda kalıcı olmayabilir.
 
 **Sırada ne var?** Kalıcı veritabanı, mobil uygulama, gerçek Türkiye verisiyle doğrulama.
+
+**Parolalar nasıl korunuyor?** Düz metin saklanmaz (PBKDF2, kullanıcıya özel tuz). Parola harf ve rakam içermeli; 5 yanlış
+denemede 5 dakika kilitlenir. E-posta/SMS doğrulaması yoktur; gerçek bir bankada merkezi kimlik sağlayıcı ve çok adımlı
+doğrulama gerekir.

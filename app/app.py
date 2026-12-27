@@ -185,7 +185,12 @@ def giris_paneli():
     ad = st.session_state.get("kullanici")
 
     def oturum_ac(yeni_ad, parola):
-        if kullanici.giris_yap(yeni_ad, parola):
+        try:
+            dogru = kullanici.giris_yap(yeni_ad, parola)
+        except kullanici.KullaniciHatasi as hata:
+            st.error(str(hata))
+            return
+        if dogru:
             st.session_state["kullanici"] = yeni_ad.strip().lower()
             st.rerun()
         st.error("Kullanıcı adı veya parola hatalı.")
@@ -201,7 +206,7 @@ def giris_paneli():
                 oturum_ac(yeni_ad, parola)
         with s_kayit, st.form("kayit_formu", border=False):
             yeni_ad = st.text_input("Kullanıcı adı", help="3-32 karakter: harf (Türkçe karakter olmadan), rakam, _ . -")
-            parola = st.text_input("Parola (en az 8 karakter)", type="password")
+            parola = st.text_input("Parola", type="password", help="En az 8 karakter; harf ve rakam içermeli.")
             tekrar = st.text_input("Parola (tekrar)", type="password")
             if st.form_submit_button("Hesap oluştur", type="primary", width="stretch"):
                 if parola != tekrar:
@@ -230,6 +235,33 @@ def giris_paneli():
             st.rerun()
     else:
         st.caption("Henüz kayıtlı başvuru yok.")
+    with st.expander("⚙️ Hesap ayarları"):
+        with st.form("parola_formu", border=False, clear_on_submit=True):
+            eski = st.text_input("Mevcut parola", type="password")
+            yeni = st.text_input("Yeni parola", type="password", help="En az 8 karakter; harf ve rakam içermeli.")
+            yeni2 = st.text_input("Yeni parola (tekrar)", type="password")
+            if st.form_submit_button("Parolayı değiştir", width="stretch"):
+                if yeni != yeni2:
+                    st.error("Yeni parolalar aynı değil.")
+                else:
+                    try:
+                        kullanici.parola_degistir(ad, eski, yeni)
+                        st.success("Parolanız değiştirildi.")
+                    except kullanici.KullaniciHatasi as hata:
+                        st.error(str(hata))
+        with st.form("silme_formu", border=False, clear_on_submit=True):
+            parola = st.text_input("Hesabı silmek için parolanız", type="password")
+            onay = st.checkbox("Hesabım ve geçmişim kalıcı olarak silinsin")
+            if st.form_submit_button("Hesabımı sil", width="stretch"):
+                if not onay:
+                    st.error("Silmek için onay kutusunu işaretleyin.")
+                else:
+                    try:
+                        kullanici.hesabi_sil(ad, parola)
+                        del st.session_state["kullanici"]
+                        st.rerun()
+                    except kullanici.KullaniciHatasi as hata:
+                        st.error(str(hata))
     if st.button("Çıkış yap"):
         del st.session_state["kullanici"]
         st.rerun()

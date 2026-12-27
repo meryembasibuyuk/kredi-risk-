@@ -2,7 +2,9 @@
 import os
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
 import kullanici  # noqa: E402
@@ -84,6 +86,31 @@ class KullaniciTest(unittest.TestCase):
         kullanici.kayit_ol("meryem", "parola123", self.db)
         with self.assertRaises(kullanici.KullaniciHatasi):
             kullanici.kayit_ol("MERYEM", "parola123", self.db)
+
+    def test_bes_yanlis_denemede_kilitlenir(self):
+        kullanici.kayit_ol("meryem", "parola123", self.db)
+        for _ in range(kullanici.AZAMI_DENEME):
+            self.assertFalse(kullanici.giris_yap("meryem", "yanlis123", self.db))
+        with self.assertRaises(kullanici.KullaniciHatasi):
+            kullanici.giris_yap("meryem", "parola123", self.db)
+        with mock.patch("kullanici.time.time", return_value=time.time() + kullanici.KILIT_SANIYE + 1):
+            self.assertTrue(kullanici.giris_yap("meryem", "parola123", self.db))
+
+    def test_parola_harf_ve_rakam_ister(self):
+        for zayif in ("abcdefgh", "12345678"):
+            with self.assertRaises(kullanici.KullaniciHatasi):
+                kullanici.kayit_ol("meryem", zayif, self.db)
+
+    def test_parola_degistirme_ve_hesap_silme(self):
+        kullanici.kayit_ol("meryem", "parola123", self.db)
+        with self.assertRaises(kullanici.KullaniciHatasi):
+            kullanici.parola_degistir("meryem", "yanlis123", "yeniparola1", self.db)
+        kullanici.parola_degistir("meryem", "parola123", "yeniparola1", self.db)
+        self.assertFalse(kullanici.giris_yap("meryem", "parola123", self.db))
+        kullanici.gecmise_ekle("meryem", 0.1, "Onayla", "Onayla", {}, self.db)
+        kullanici.hesabi_sil("meryem", "yeniparola1", self.db)
+        self.assertFalse(kullanici.giris_yap("meryem", "yeniparola1", self.db))
+        self.assertEqual(kullanici.gecmis("meryem", self.db), [])
 
     def test_parola_duz_saklanmaz(self):
         kullanici.kayit_ol("meryem", "parola123", self.db)
