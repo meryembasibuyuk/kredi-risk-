@@ -33,3 +33,9 @@ class YapayZekaTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_sesi_yaziya_gercek_fonksiyon_calisir(monkeypatch):
+    """Yalnızca ağ çağrısı taklit edilir; fonksiyonun kendisi çalışır."""
+    monkeypatch.setattr(yz, "gemini_iste", lambda govde, anahtar, sure=20: ('"Asgari ödeme nedir?"', None))
+    assert yz.sesi_yaziya(b"ses", "k") == ("Asgari ödeme nedir?", None)

@@ -82,5 +82,5 @@ def sesi_yaziya(ses: bytes, anahtar: str) -> tuple[str, str | None]:
                  "(asgari ödeme, dönem borcu, kart limiti, gecikme, taksit, faiz, vade, Findeks, temerrüt). Sayıları rakamla yaz. "
                  "Soruyu cevaplama, ekleme yapma; konuşma duyulmuyorsa hiçbir şey yazma."},
         {"inlineData": {"mimeType": "audio/wav", "data": base64.b64encode(ses).decode("ascii")}}]}]}
-    metin, hata = asistan.gemini_iste(govde, anahtar, sure=45)
+    metin, hata = gemini_iste(govde, anahtar, sure=45)
     return metin.strip().strip('"')[:500], hata
