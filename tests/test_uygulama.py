@@ -144,3 +144,13 @@ def test_tek_tik_senaryolari_sonuc_uretir():
     assert at.session_state["s"]["istenen_tutar"] == 500_000
     at.button(key="senaryo_guvenli").click().run()
     assert at.session_state["s"]["istenen_tutar"] == 50_000
+
+
+def test_karsilama_dugmeleri_ilgili_bolume_goturur():
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    at.button(key="rozet_kural").click().run()
+    assert not at.exception
+    assert at.session_state["sekme"] == "⚙️ Diğer"
+    assert at.session_state["diger_sekme"] == "🇹🇷 Türkiye"
+    at.button(key="rozet_banka").click().run()
+    assert at.session_state["sekme"] == "🏛️ Bankalar"
