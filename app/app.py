@@ -1031,22 +1031,36 @@ with t3:
                        df_test.drop(columns=[analiz.HEDEF]).head(20).to_csv(index=False), "ornek_toplu.csv", "text/csv")
     dosya = st.file_uploader("CSV dosyası", type="csv")
     if dosya:
-        toplu = pd.read_csv(dosya)
         try:
+            toplu = pd.read_csv(dosya)
             toplu["Risk"] = model.predict_proba(oransal_ozellikler(toplu))[:, 1]
         except KeyError as hata:
             st.error(f"Eksik sütun: {hata}")
+        except (ValueError, TypeError):  # boş dosya, bozuk kodlama, sayı yerine metin
+            st.error("Dosya okunamadı. Örnek CSV ile aynı biçimde, virgülle ayrılmış ve sayısal bir dosya yükleyin.")
         else:
             toplu["Karar"] = [karar_ver(p, ESIK_ONAY, ESIK_RED) for p in toplu["Risk"]]
             guven_tablo = katman_yukle().toplu(oransal_ozellikler(toplu), toplu["Risk"].to_numpy())
             toplu["Güven"] = guven_tablo["guven"].to_numpy()
             toplu["Tahmin kümesi"] = guven_tablo["kume"].to_numpy()
             toplu["Kapsam"] = guven_tablo["kapsam"].to_numpy()
-            st.bar_chart(toplu["Karar"].value_counts().rename("Müşteri sayısı"))
-            st.dataframe(toplu)
+            sayilar = toplu["Karar"].value_counts()
+            for sutun, (ad, deger) in zip(st.columns(4), [
+                    ("Başvuru", len(toplu)), ("🟢 Onayla", sayilar.get("Onayla", 0)),
+                    ("🟡 Manuel İnceleme", sayilar.get("Manuel İnceleme", 0)), ("🔴 Reddet", sayilar.get("Reddet", 0))]):
+                sutun.metric(ad, int(deger))
+            st.bar_chart(sayilar.rename("Müşteri sayısı"), horizontal=True)
+            st.markdown("**Sonuçlar** · en riskli başvuru en üstte")
+            ozet = toplu[([c for c in ("ID",) if c in toplu.columns]) + ["Risk", "Karar", "Güven"]].sort_values(
+                "Risk", ascending=False)
+            st.dataframe(ozet.assign(Risk=ozet["Risk"] * 100), hide_index=True, width="stretch",
+                         column_config={"Risk": st.column_config.ProgressColumn("Risk (%)", format="%.1f", min_value=0,
+                                                                               max_value=100)})
+            with st.expander("Tüm sütunlar"):
+                st.dataframe(toplu)
             st.caption("Güven: modelin o satırda ne kadar emin olduğu (%90 güvenli konformal tahmin kümesi ve eğitim verisi kapsamı). "
                        "Risk Tayvan taban oranına kalibre ham olasılıktır.")
-            st.download_button("Sonuçları indir", toplu.to_csv(index=False), "sonuclar.csv")
+            st.download_button("Sonuçları indir", toplu.to_csv(index=False).encode("utf-8-sig"), "sonuclar.csv", "text/csv")
 
 # ------------------------------------------------------------------ Model hakkında
 with t4:
