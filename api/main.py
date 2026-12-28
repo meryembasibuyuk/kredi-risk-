@@ -30,6 +30,7 @@ import xai  # noqa: E402
 from decision_support import (EGITIM_TEMERRUT_ORANI, MODEL_YOLU, OOF_YOLU, bddk_takip_tablosu,  # noqa: E402
                               hedef_orana_gore_esik, karar_ver, meta_yukle, taban_orani_duzelt)
 from features import kullanici_ozellikleri, oransal_ozellikler  # noqa: E402
+from hizlandir import tek_is_parcacigi  # noqa: E402
 
 app = FastAPI(title="Açıklanabilir Kredi Riski API", version="1.0",
               description="Akademik karar destek prototipi; gerçek bir banka kararı üretmez.")
@@ -75,7 +76,7 @@ def kaynaklar():
     hedef = float(bddk["kredi_karti"]) / 100
     oof = np.load(OOF_YOLU)
     esikler = hedef_orana_gore_esik(oof["y"], oof["p"], hedef), meta_yukle()["esik_red"]
-    return joblib.load(MODEL_YOLU), oransal_ozellikler(analiz.test_verisi()), hedef, esikler
+    return tek_is_parcacigi(joblib.load(MODEL_YOLU)), oransal_ozellikler(analiz.test_verisi()), hedef, esikler
 
 
 def anahtar_denetle(x_api_key: str = Header("")) -> None:

@@ -35,6 +35,7 @@ from oneri import hedef_bolge_esigi, onay_yollari  # noqa: E402
 from rapor import pdf_raporu  # noqa: E402
 from senaryo import gecikmesiz_aylar  # noqa: E402
 from turkce import yuzde  # noqa: E402
+from hizlandir import tek_is_parcacigi  # noqa: E402
 
 ADLAR = {"limit_kullanim_orani": "Limit kullanımı", "odeme_orani": "Ödeme oranı",
          "gecikme_sayisi": "Gecikilen ay sayısı", "en_uzun_gecikme": "En uzun gecikme",
@@ -134,7 +135,7 @@ header[data-testid="stHeader"] {background: transparent;}
 
 @st.cache_resource
 def yukle():
-    return joblib.load(MODEL_YOLU), meta_yukle()
+    return tek_is_parcacigi(joblib.load(MODEL_YOLU)), meta_yukle()
 
 
 model, meta = yukle()
@@ -279,6 +280,24 @@ def lime_hesapla(degerler: tuple):
     return xai.lime_etkileri(model, _girdi_yap(degerler), X_test)
 
 
+# Aynı girdi için pahalı hesaplar her tıklamada yinelenmesin
+@st.cache_data(max_entries=50, show_spinner=False)
+def gorevleri_hesapla(degerler: tuple, kart_limiti: float, hedef_oran: float | None):
+    return koc.gorevler(model, _girdi_yap(degerler), kart_limiti,
+                        risk_duzeltici({"uyarlandi": hedef_oran is not None, "hedef_oran": hedef_oran}))
+
+
+@st.cache_data(max_entries=50, show_spinner=False)
+def senaryolari_hesapla(degerler: tuple, e_onay: float, e_red: float, hedef_oran: float | None):
+    return analiz.senaryolar(model, _girdi_yap(degerler), e_onay, e_red,
+                             risk_duzeltici({"uyarlandi": hedef_oran is not None, "hedef_oran": hedef_oran}))
+
+
+@st.cache_data(max_entries=50, show_spinner=False)
+def medyan_etki_hesapla(degerler: tuple):
+    return analiz.aciklama(model, _girdi_yap(degerler), X_test)
+
+
 RENK = {"Onayla": ("#2E9E5B", "rgba(46,158,91,.14)"),
         "Manuel İnceleme": ("#E0A100", "rgba(224,161,0,.16)"),
         "Reddet": ("#D64545", "rgba(214,69,69,.14)")}
@@ -394,7 +413,8 @@ def baglam_olustur(s, basit=False):
                                                     s["hedef_oran"] if s["uyarlandi"] else None), girdi),
             "ozel_durumlar": [f"{d.ad}: {d.aciklama}" for d in s["ozel"].durumlar],
             "turkiye_kurallari": turkiye_kurallari.ozet(float(s["kart_limiti"]), float(s["ort_borc"])),
-            "gorevler": [g.baslik for g in koc.gorevler(model, girdi, s["kart_limiti"], risk_duzeltici(s))]}
+            "gorevler": [g.baslik for g in gorevleri_hesapla(tuple(float(x) for x in girdi.iloc[0]), s["kart_limiti"],
+                                                            s["hedef_oran"] if s["uyarlandi"] else None)]}
 
 
 # ------------------------------------------------------------------ Başvuru
@@ -604,7 +624,7 @@ with t1:
             etki = shap_hesapla(degerler, s["hedef_oran"] if s["uyarlandi"] else None)
             kaynak = "SHAP"
         except ImportError:
-            etki = analiz.aciklama(model, girdi, X_test)
+            etki = medyan_etki_hesapla(degerler)
             kaynak = "medyan referanslı etki"
         nedenler = aciklama_metni(etki, girdi, ilk=1)
         st.button("🏛️ Bu sonuca göre bankaları gör", on_click=sekmeye_git, args=(SEKMELER[1], None, BANKA_UYGUN),
@@ -640,7 +660,7 @@ with t1:
 
         with s_yap:
             st.subheader("🏋️ Kredi koçunuz")
-            plan_gorev = koc.gorevler(model, girdi, s["kart_limiti"], duzelt)
+            plan_gorev = gorevleri_hesapla(degerler, s["kart_limiti"], s["hedef_oran"] if s["uyarlandi"] else None)
             if not plan_gorev:
                 st.markdown("Modele göre şu an riskinizi belirgin biçimde düşürecek bir görev yok. Düzeninizi koruyun.")
             else:
@@ -786,7 +806,7 @@ with t1:
                            "Kişinin sıralaması (diğer müşterilere göre ne kadar riskli olduğu) her üç satırda da aynıdır.")
 
             with st.expander("Ne farklı olsaydı? (sabit senaryolar)"):
-                st.dataframe(analiz.senaryolar(model, girdi, e_onay, e_red, duzelt), hide_index=True)
+                st.dataframe(senaryolari_hesapla(degerler, e_onay, e_red, s["hedef_oran"] if s["uyarlandi"] else None), hide_index=True)
 
         with s_detay:
             with st.expander("🔬 Teknik detay: SHAP, LIME ve medyan referanslı etki"):
@@ -814,7 +834,7 @@ with t1:
                         st.info("LIME için: pip install lime")
                 with g3:
                     st.markdown("**Medyan referanslı etki**")
-                    st.bar_chart(analiz.aciklama(model, girdi, X_test).rename(index=ADLAR), horizontal=True)
+                    st.bar_chart(medyan_etki_hesapla(degerler).rename(index=ADLAR), horizontal=True)
                 st.markdown("**Modele giren özellikler**")
                 st.dataframe(girdi.rename(columns=ADLAR), hide_index=True)
 
