@@ -24,7 +24,9 @@ TALIMAT = (
     "finansal okuryazarlık bilgisine dayanarak kısa, sade ve samimi cevap ver (en fazla 4 cümle). Doğrudan soruyu "
     "yanıtla. Sayı uydurma. Onay sözü verme, yatırım tavsiyesi verme. Model 2005 Tayvan kredi kartı verisiyle "
     "eğitildi ve Türkiye'ye uyarlandı; bunu ve 'gerçek banka kararı değildir' uyarısını yalnızca veri, güvenilirlik "
-    "ya da onay sorulduğunda söyle. Konu dışı bir soru gelirse kibarca reddet; konuyla ilgili cevaplara ret cümlesi ekleme."
+    "ya da onay sorulduğunda söyle. REFERANS verilmişse o bilgiyle çelişme ve rakamlarını aynen kullan. SONUÇ'ta ya da "
+    "REFERANS'ta olmayan bir oran, sınır ya da tarih sorulursa uydurma; kesin bilgin olmadığını söyle. Soru eksik ya da "
+    "anlaşılmazsa (sesten yazıya hatalı dönmüş olabilir) tahmin yürütme, ne sorulduğunu tek cümleyle sor. Konu dışı bir soru gelirse kibarca reddet; konuyla ilgili cevaplara ret cümlesi ekleme."
 )
 
 
@@ -116,9 +118,15 @@ def cevapla(soru: str, baglam: dict, anahtar: str | None = None, gecmis=()) -> t
     """(cevap, yapay zekâ modeli mi üretti, model çağrısı hatası) döndürür."""
     hata = None
     if anahtar:
-        govde = {"systemInstruction": {"parts": [{"text": TALIMAT + "\nSONUÇ: " + json.dumps(baglam, ensure_ascii=False)}]},
+        talimat = TALIMAT + "\nSONUÇ: " + json.dumps(baglam, ensure_ascii=False)
+        referans = yerel_cevap(soru, baglam)  # bilinen konularda model, projedeki doğrulanmış metne dayanır
+        if referans in {c for _, c in _KONULAR}:  # yalnızca sabit bilgi metinleri
+            talimat += "\nREFERANS: " + referans
+        govde = {"systemInstruction": {"parts": [{"text": talimat}]},
                  "contents": [{"role": rol, "parts": [{"text": metin[:800]}]}
-                              for q, c in list(gecmis)[-4:] for rol, metin in (("user", q), ("model", c))]
+                              # ekrana eklenen hata/kota notu geçmişe taşınmaz
+                              for q, c in list(gecmis)[-4:]
+                              for rol, metin in (("user", q), ("model", c.split("\n\n_")[0]))]
                  + [{"role": "user", "parts": [{"text": soru[:500]}]}]}
         metin, hata = gemini_iste(govde, anahtar)
         if metin:

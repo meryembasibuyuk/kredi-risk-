@@ -78,7 +78,9 @@ def karne(baglam: dict, anahtar: str | None = None) -> tuple[str, bool, str | No
 def sesi_yaziya(ses: bytes, anahtar: str) -> tuple[str, str | None]:
     """Sesli sorulan soruyu metne çevirir; (soru, hata) döndürür."""
     govde = {"contents": [{"role": "user", "parts": [
-        {"text": "Bu ses kaydındaki Türkçe soruyu yazıya dök. Yalnızca söylenen metni döndür; sayıları rakamla yaz."},
+        {"text": "Bu ses kaydındaki Türkçe soruyu kelimesi kelimesine yazıya dök. Soru kredi ve bankacılık hakkındadır "
+                 "(asgari ödeme, dönem borcu, kart limiti, gecikme, taksit, faiz, vade, Findeks, temerrüt). Sayıları rakamla yaz. "
+                 "Soruyu cevaplama, ekleme yapma; konuşma duyulmuyorsa hiçbir şey yazma."},
         {"inlineData": {"mimeType": "audio/wav", "data": base64.b64encode(ses).decode("ascii")}}]}]}
     metin, hata = asistan.gemini_iste(govde, anahtar, sure=45)
     return metin.strip().strip('"')[:500], hata

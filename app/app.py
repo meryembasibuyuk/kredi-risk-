@@ -356,6 +356,15 @@ def risk_duzeltici(s):
     return (lambda p: taban_orani_duzelt(p, EGITIM_TEMERRUT_ORANI, s["hedef_oran"] / 100)) if s["uyarlandi"] else None
 
 
+def sesli_soru_gonder():
+    st.session_state["gonderilecek"] = st.session_state.get("ses_metni", "").strip()
+    st.session_state["ses_bekliyor"] = False
+
+
+def sesli_soru_sil():
+    st.session_state["ses_bekliyor"] = False
+
+
 def baglam_olustur(s, basit=False):
     """Yapay zekâya verilen sonuç özeti (ad ve parola içermez)."""
     girdi = s["girdi"]
@@ -1171,6 +1180,7 @@ with st.container(key="ust_araclar", horizontal=True):
         if "sohbet" not in st.session_state or st.session_state.get("sohbet_kimlik") != kimlik:  # yeni sonuç, yeni sohbet
             st.session_state["sohbet_kimlik"] = kimlik
             st.session_state["sohbet"] = []
+            st.session_state["ses_bekliyor"] = False
         basit = st.toggle("🧒 Basit anlat", key="basit_anlat", help="Yapay zekâ cevapları terimsiz ve kısa olur.")
         hazir = None
         with st.container(horizontal=True):
@@ -1188,10 +1198,11 @@ with st.container(key="ust_araclar", horizontal=True):
             for q, c in st.session_state["sohbet"]:
                 st.chat_message("user").write(q)
                 st.chat_message("assistant", avatar=ASISTAN_RESMI).markdown(c)
-        soru = st.chat_input("Bir soru yazın", max_chars=500) or hazir
+        onay = st.container()  # sesten yazılan metin burada, sohbetin hemen altında görünür
+        soru = st.chat_input("Bir soru yazın", max_chars=500) or st.session_state.pop("gonderilecek", None) or hazir
         if anahtar:
             ses = st.audio_input("🎙️ Ya da sesli sorun (kayıt Google Gemini'ye gönderilir)")
-            if ses and not soru and st.session_state.get("son_ses") != hash(ses.getvalue()):  # aynı kaydı bir kez işle
+            if ses and st.session_state.get("son_ses") != hash(ses.getvalue()):  # aynı kaydı bir kez işle
                 st.session_state["son_ses"] = hash(ses.getvalue())
                 if st.session_state.get("yz_sayisi", 0) >= 15:
                     kutu.warning("Bu oturumdaki yapay zekâ hakkı doldu; sorunuzu yazabilirsiniz.")
@@ -1199,12 +1210,21 @@ with st.container(key="ust_araclar", horizontal=True):
                     kutu.warning("Kayıt çok uzun; daha kısa bir soru kaydedin.")
                 else:
                     with kutu, st.spinner("Sesiniz yazıya dökülüyor..."):
-                        soru, ses_hatasi = yapay_zeka.sesi_yaziya(ses.getvalue(), anahtar)
+                        metin, ses_hatasi = yapay_zeka.sesi_yaziya(ses.getvalue(), anahtar)
                     st.session_state["yz_sayisi"] = st.session_state.get("yz_sayisi", 0) + 1
                     if ses_hatasi:
                         kutu.warning(f"Ses anlaşılamadı ({ses_hatasi}); sorunuzu yazabilirsiniz.")
-                    elif not soru:
+                    elif not metin:
                         kutu.warning("Kayıtta bir soru duyulamadı; tekrar deneyin ya da yazın.")
+                    else:
+                        st.session_state["ses_metni"] = metin
+                        st.session_state["ses_bekliyor"] = True
+        if st.session_state.get("ses_bekliyor"):
+            with onay, st.form("ses_onayi"):
+                st.text_area("📝 Sesinizden yazıya (yanlış yer varsa düzeltin)", key="ses_metni", max_chars=500, height=80)
+                with st.container(horizontal=True):
+                    st.form_submit_button("📨 Gönder", type="primary", on_click=sesli_soru_gonder)
+                    st.form_submit_button("Vazgeç", on_click=sesli_soru_sil)
         if soru:
             with kutu:
                 st.chat_message("user").write(soru)
