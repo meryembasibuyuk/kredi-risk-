@@ -24,6 +24,7 @@ import yapay_zeka  # noqa: E402
 import kullanici  # noqa: E402
 import ozel_durumlar  # noqa: E402
 import pusula  # noqa: E402
+import rehber  # noqa: E402
 import xai  # noqa: E402
 from decision_support import (EGITIM_TEMERRUT_ORANI, MODEL_YOLU, OOF_YOLU, bddk_takip_tablosu,  # noqa: E402
                               hedef_orana_gore_esik, karar_ver, meta_yukle, taban_orani_duzelt)
@@ -124,7 +125,8 @@ header[data-testid="stHeader"] {background: transparent; pointer-events: none;}
             padding: .55rem .7rem;}
   .rota li::after {display: none;}
   .rota i {flex: none; margin: 0;}
-  [data-testid="stTabs"] [data-testid="stTab"] {padding: 0 .55rem;}
+  [data-testid="stTabs"] [role="tablist"] {flex-wrap: wrap; height: auto; overflow: visible;}
+  [data-testid="stTabs"] [data-testid="stTab"] {padding: 0 .55rem; height: 2.2rem;}
   [data-testid="stTabs"] [data-testid="stTab"] p {font-size: .86rem;}
   .st-key-kahraman h1 {font-size: 1.4rem;}
   .st-key-ust_araclar {right: .6rem; top: .75rem; gap: .3rem !important;}
@@ -355,7 +357,7 @@ def risk_karti(risk: float, karar: str, esik_onay: float, esik_red: float, ozel_
         f'<span>🔴 Reddet: %{red:.0f} ve üstü</span></div>', unsafe_allow_html=True)
 
 
-SEKMELER = ["📝 Başvuru", "🏛️ Bankalar", "🔍 Model", "⚙️ Diğer"]
+SEKMELER = ["📝 Başvuru", "🏛️ Bankalar", "🔍 Model", "⚙️ Diğer", "📖 Rehber"]
 
 
 BANKA_HESAP, BANKA_UYGUN = "🧮 Kredi hesapla", "✅ Bana uygun mu?"
@@ -390,13 +392,14 @@ with st.container(key="hizli"):
             ("🏠 Konut kredisi", SEKMELER[1], "Konut"), ("🚗 Taşıt kredisi", SEKMELER[1], "Taşıt")]):
         sutun.button(etiket, on_click=sekmeye_git, args=(sekme, kredi_turu), width="stretch", key=f"hizli_{etiket}")
 
-t1, t2, t4, t_diger = st.tabs(SEKMELER, key="sekme", on_change="rerun")
+t1, t2, t4, t_diger, t_rehber = st.tabs(SEKMELER, key="sekme", on_change="rerun")
 with t_diger:
     t3, t5, t6, t7 = st.tabs(DIGER_SEKMELER, key="diger_sekme", on_change="rerun")
 
 kaydir = st.session_state.pop("kaydir", None)
 if kaydir:  # düğmeyle gidilen bölüm ekranda görünsün
-    st.html(f"<script>/* {kaydir} */ setTimeout(() => document.querySelector('[data-testid=\"stTabs\"]')"
+    st.html(f"<script>/* {kaydir} */ document.querySelector('.st-key-asistan_kutu button[aria-expanded=true]')?.click();"
+            " setTimeout(() => document.querySelector('[data-testid=\"stTabs\"]')"
             ".scrollIntoView({behavior: 'smooth'}), 150);</script>", unsafe_allow_javascript=True)
 
 with t_diger:
@@ -426,6 +429,11 @@ def sesli_soru_sil():
     st.session_state["ses_bekliyor"] = False
 
 
+# asistanın "beni oraya götür" hedefleri -> sekmeye_git argümanları
+YONLER = {"rehber": (SEKMELER[4],), "konut": (SEKMELER[1], "Konut"), "tasit": (SEKMELER[1], "Taşıt"),
+          "bankalar": (SEKMELER[1],), "model": (SEKMELER[2],)}
+
+
 def baglam_olustur(s, basit=False):
     """Yapay zekâya verilen sonuç özeti (ad ve parola içermez)."""
     girdi = s["girdi"]
@@ -447,10 +455,7 @@ def baglam_olustur(s, basit=False):
 # ------------------------------------------------------------------ Başvuru
 with t1:
     profiller = pd.read_csv(os.path.join(KOK, "data", "external", "ornek_profiller.csv"))
-    with st.expander("❓ Nasıl kullanılır?"):
-        st.markdown("1. Örnek bir profil seçin ya da bilgilerinizi girin.\n"
-                    "2. **⚖️ Karar Ver** düğmesine basın.\n"
-                    "3. Sonucu, nedenleri ve önerileri inceleyin; isterseniz PDF raporu indirin.")
+    st.button("📖 Bu uygulama nasıl kullanılır?", on_click=sekmeye_git, args=(SEKMELER[4],), key="rehbere_git")
 
     def sifirla():
         tur = st.session_state.get("tur", 0) + 1
@@ -1245,6 +1250,17 @@ with t7:
     st.caption("TBB Risk Merkezi verileri, haber sitesi (alomaliye.com) aktarımıyla. Yalnızca bağlam içindir; "
                "model bu verilerle eğitilmemiştir. Hedef temerrüt oranı olarak yalnızca yukarıdaki BDDK takip oranları kullanılır.")
 
+# ------------------------------------------------------------------ Rehber
+with t_rehber:
+    st.subheader("📖 Bu uygulama nasıl kullanılır?")
+    st.markdown(rehber.GIRIS)
+    for no, (baslik, govde) in enumerate(rehber.BOLUMLER):
+        with st.expander(baslik, expanded=no == 0):
+            st.markdown(govde)
+    with st.container(horizontal=True):
+        st.button("📝 Hemen dene", type="primary", on_click=sekmeye_git, args=(SEKMELER[0],), key="rehber_dene")
+        st.download_button("⬇️ Kılavuzu indir", rehber.metin(), "kredi_pusulasi_kilavuzu.md")
+
 # ------------------------------------------------------------------ Asistan (sağ üstte açılır)
 @st.fragment
 def asistan_penceresi():
@@ -1263,8 +1279,7 @@ def asistan_penceresi():
     basit = st.toggle("🧒 Basit anlat", key="basit_anlat", help="Yapay zekâ cevapları terimsiz ve kısa olur.")
     hazir = None
     with st.container(horizontal=True):
-        for ornek in (("Neden bu sonuç çıktı?", "Riskimi nasıl düşürürüm?", "Ne kadar kredi alabilirim?") if s else
-              ("Asgari ödeme nedir?", "Findeks notu nedir?", "Konut kredisinde ne kadar çekerim?")):
+        for ornek in asistan.oneri_sorular([q for q, _ in st.session_state["sohbet"]], bool(s)):
             if st.button(ornek):
                 hazir = ornek
     kutu = st.container(height=250)  # cevap, yazma ve ses alanının hemen üstünde görünsün
@@ -1277,6 +1292,7 @@ def asistan_penceresi():
         for q, c in st.session_state["sohbet"]:
             st.chat_message("user").write(q)
             st.chat_message("assistant", avatar=ASISTAN_RESMI).markdown(c)
+    yon_yeri = st.empty()  # cevapla ilgili bölüme götüren düğme
     onay = st.container()  # sesten yazılan metin burada, sohbetin hemen altında görünür
     soru = st.chat_input("Bir soru yazın", max_chars=500) or st.session_state.pop("gonderilecek", None) or hazir
     if anahtar:
@@ -1343,6 +1359,9 @@ def asistan_penceresi():
         bekleme.empty()
         with kutu:
             st.chat_message("assistant", avatar=ASISTAN_RESMI).markdown(cevap)
+    yon = asistan.yonlendirme(st.session_state["sohbet"][-1][0]) if st.session_state["sohbet"] else None
+    if yon and yon_yeri.button(yon[1], key="yonlendir", on_click=sekmeye_git, args=YONLER[yon[0]], width="stretch"):
+        st.rerun(scope="app")  # sekmeler asistan parçasının dışında
     if s:
         st.caption("İpucu: *\"Her ay 8000 TL ödersem ne olur?\"* ya da *\"6 ay zamanında ödersem?\"* diye sorabilirsiniz.")
     if anahtar:

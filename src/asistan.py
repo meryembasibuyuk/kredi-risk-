@@ -26,13 +26,21 @@ TALIMAT = (
     "eğitildi ve Türkiye'ye uyarlandı; bunu ve 'gerçek banka kararı değildir' uyarısını yalnızca veri, güvenilirlik "
     "ya da onay sorulduğunda söyle. REFERANS verilmişse o bilgiyle çelişme ve rakamlarını aynen kullan. SONUÇ'ta ya da "
     "REFERANS'ta olmayan bir oran, sınır ya da tarih sorulursa uydurma; kesin bilgin olmadığını söyle. Soru eksik ya da "
-    "anlaşılmazsa (sesten yazıya hatalı dönmüş olabilir) tahmin yürütme, ne sorulduğunu tek cümleyle sor. Konu dışı bir soru gelirse kibarca reddet; konuyla ilgili cevaplara ret cümlesi ekleme."
+    "anlaşılmazsa (sesten yazıya hatalı dönmüş olabilir) tahmin yürütme, ne sorulduğunu tek cümleyle sor. Uygulamanın bölümleri: Başvuru (form, ekstre fotoğrafı, Karar Ver; sonuçta Risk Pusulası, Karar Rotası, Neden, Ne yapmalıyım, Karne, Kart kuralları, Dene, Detay ve PDF), Bankalar (Kredi hesapla, Bana uygun mu), Model, Diğer (toplu tahmin, maliyet, adalet, Türkiye), Rehber; sağ üstte Giriş ve asistan. Uygulamanın kullanımı sorulursa bunlara göre anlat; bu konu dışı değildir. Konu dışı bir soru gelirse kibarca reddet; konuyla ilgili cevaplara ret cümlesi ekleme."
 )
 
 
 _KONULAR = [
     (("merhaba", "selam", "günaydın", "iyi akşam"), "Merhaba! Sonucunuzun nedenini, riski nasıl düşüreceğinizi ya da \"6 ay zamanında ödersem?\" gibi senaryoları sorabilirsiniz."),
     (("teşekkür", "sağ ol", "sağol"), "Rica ederim. Başka bir senaryo denemek isterseniz yazın."),
+    (("nasıl kullan", "nasıl kullanıl", "kılavuz", "rehber", "ne işe yarar bu"), "Üç adım: **Başvuru** bölümünde bilgilerinizi girin (ya da tek tıkla bir örnek seçin), **⚖️ Karar Ver**'e basın, sonra aşağıda sonucu inceleyin. Ayrıntısı **📖 Rehber** bölümünde."),
+    (("pusula", "kadran", "ibre"), "Risk Pusulası'nda ibre temerrüt olasılığını gösterir. Yeşil bölge Onayla, sarı Manuel İnceleme, kırmızı Reddet demektir; bölge sınırları seçilen hedef orana göre hesaplanır."),
+    (("rota", "durak"), "Karar Rotası sonucun beş adımını gösterir: bilgileriniz, yapay zekâ modeli, güvence kuralları, güven kontrolü ve sonuç. Bir kural kararı değiştirdiyse bunu üçüncü adımda görürsünüz."),
+    (("fotoğraf", "ekstre yükle", "ekstremi yükle"), "**Başvuru** bölümündeki *Ekstre fotoğrafından otomatik doldur* kutusuna görseli yükleyin. Yapay zekâ alanları okur; forma aktarmadan önce kontrol edin."),
+    (("sesli", "mikrofon", "ses kayd"), "Asistan penceresindeki mikrofona basıp sorunuzu söyleyin. Metin ekrana gelir; kontrol edip **Gönder**'e basın. Bu özellik yalnızca yapay zekâ anahtarı tanımlıyken görünür."),
+    (("gizli", "kvkk", "verilerim", "bilgilerim", "saklan"), "Giriş yapmadan bilgileriniz hesaba kaydedilmez. Giriş yaparsanız zaman, risk, karar, tutar ve vade geçmişe yazılır; parola özet olarak saklanır. Yapay zekâ kullanıldığında ilgili içerik Google Gemini'ye gönderilir."),
+    (("parola", "şifre", "kayıt ol", "giriş yap", "üye"), "Sağ üstteki **👤 Giriş** düğmesinden hesap açabilirsiniz. Parola en az 8 karakter, harf ve rakamlı olmalı; 5 hatalı denemede 5 dakika beklenir."),
+    (("pdf", "rapor"), "Sonuç hesaplandıktan sonra **🔬 Detay** sekmesinden PDF raporu indirebilirsiniz."),
     (("asgari",), "Asgari ödeme, kart limitine göre dönem borcunun %20'si (100.000 TL'ye kadar), %30'u (200.000 TL'ye kadar) ya da %40'ıdır. Yalnızca asgariyi ödemek kalan borca faiz ve vergi işletir."),
     (("konut", "ev kredisi"), "Konut kredisinde çekebileceğiniz oran evin değerine ve enerji sınıfına bağlıdır (ör. 5 milyon TL'ye kadar A/B sınıfında %90, diğer sınıflarda %70); KKDF ve BSMV yoktur. **🏛️ Bankalar → Konut** bölümünden hesaplayabilirsiniz."),
     (("taşıt", "araç", "araba"), "Taşıt kredisinde oran ve vade aracın değerine bağlıdır: 400.000 TL'ye kadar %70 ve 48 ay, 800.000 TL'ye kadar %50 ve 36 ay, 1.200.000 TL'ye kadar %30 ve 24 ay, 2.000.000 TL'ye kadar %20 ve 12 ay. **🏛️ Bankalar → Taşıt** bölümünden hesaplayabilirsiniz."),
@@ -53,7 +61,7 @@ _KONULAR = [
 
 
 def yerel_cevap(soru: str, baglam: dict) -> str:
-    q = soru.replace("İ", "i").replace("I", "ı").lower()
+    q = _sade(soru)
     for anahtarlar, cevap in _KONULAR:
         if not any(a in q for a in anahtarlar):
             continue
@@ -79,6 +87,40 @@ def yerel_cevap(soru: str, baglam: dict) -> str:
                 "- Konut ya da taşıt kredisinde ne kadar çekebilirim?")
     return ("Bu soruya hazır bir cevabım yok. Şunları deneyebilirsiniz:\n\n- Neden bu sonuç çıktı?\n- Riskimi nasıl düşürürüm?\n"
             "- 3 ay gecikirsem ne olur?\n- Borcumun yarısını ödersem?")
+
+
+# (anahtar kelimeler, hedef bölüm, düğme yazısı): asistan cevabının altında "beni oraya götür" düğmesi
+_YONLER = [
+    (("nasıl kullan", "nasıl kullanıl", "kılavuz", "rehber", "pusula", "kadran", "rota", "gizli", "kvkk", "verilerim",
+      "bilgilerim"), "rehber", "📖 Rehberi aç"),
+    (("konut", "ev kredisi"), "konut", "🏠 Konut kredisi hesabını aç"),
+    (("taşıt", "araç", "araba"), "tasit", "🚗 Taşıt kredisi hesabını aç"),
+    (("banka", "faiz", "taksit"), "bankalar", "🏛️ Bankaları aç"),
+    (("shap", "algoritma", "model nasıl", "veri kaynağı", "güvenilir"), "model", "🔍 Model sayfasını aç"),
+]
+
+
+def _sade(soru: str) -> str:
+    return soru.replace("İ", "i").replace("I", "ı").lower()
+
+
+def yonlendirme(soru: str) -> tuple[str, str] | None:
+    """Soruyla ilgili bir bölüm varsa (hedef, düğme yazısı) döndürür."""
+    q = _sade(soru)
+    return next(((hedef, yazi) for anahtarlar, hedef, yazi in _YONLER if any(a in q for a in anahtarlar)), None)
+
+
+_SONUCLU = ("Neden bu sonuç çıktı?", "Riskimi nasıl düşürürüm?", "Ne kadar kredi alabilirim?",
+            "6 ay zamanında ödersem?", "Karar Rotası nedir?", "Asgari ödeme nedir?")
+_SONUCSUZ = ("Asgari ödeme nedir?", "Findeks notu nedir?", "Konut kredisinde ne kadar çekerim?",
+             "Bu uygulama nasıl kullanılır?", "Taşıt kredisinde vade kaç ay?", "Bilgilerim saklanıyor mu?")
+
+
+def oneri_sorular(sorulanlar, sonuc_var: bool) -> list[str]:
+    """Henüz sorulmamış üç örnek soru; hepsi sorulduysa baştan başlar."""
+    havuz = _SONUCLU if sonuc_var else _SONUCSUZ
+    sorulmus = set(sorulanlar)
+    return ([s for s in havuz if s not in sorulmus] + [s for s in havuz if s in sorulmus])[:3]
 
 
 def _hata_metni(hata: Exception) -> str:

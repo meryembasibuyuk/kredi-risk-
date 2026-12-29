@@ -25,6 +25,7 @@ Sunum akışı ve olası sorular: `docs/sunum_notlari.md`.
 - **Risk Pusulası:** Risk olasılığını ve üç karar bölgesini ibreli bir kadranda gösterir; eşikler değişince bölgeler de değişir.
 - **Karar Rotası:** Kararın geçtiği beş durağı (bilgiler → model → güvence kuralları → güven kontrolü → sonuç) açıkça gösterir;
   bir kural kararı değiştirdiyse hangi kuralın neyi neye çevirdiği görülür.
+- **Rehber bölümü ve asistan:** Uygulama içi kullanım kılavuzu indirilebilir; asistan sorunun ilgili olduğu bölüme tek düğmeyle götürür.
 - Logo ve pusula çizimleri kodla üretilir (`src/pusula.py`); hazır görsel kullanılmaz.
 
 ## Projenin Amaçları
