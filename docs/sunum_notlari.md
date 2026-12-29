@@ -47,3 +47,10 @@ Tayvan ölçeğinde yaklaşık %70 olan risk %34 görünür, Reddet eşiği ise 
 **Parolalar nasıl korunuyor?** Düz metin saklanmaz (PBKDF2, kullanıcıya özel tuz). Parola harf ve rakam içermeli; 5 yanlış
 denemede 5 dakika kilitlenir. E-posta/SMS doğrulaması yoktur; gerçek bir bankada merkezi kimlik sağlayıcı ve çok adımlı
 doğrulama gerekir.
+
+## Projeye özgü iki öğe (sonuç ekranında gösterin)
+
+- **Risk Pusulası:** "Riski ve karar bölgelerini tek bakışta okutuyor."
+- **Karar Rotası:** "Açıklanabilirlik yalnızca SHAP değil: modelin ne dediğini, hangi kuralın devreye girdiğini ve modelin ne kadar
+  emin olduğunu adım adım gösteriyoruz."
+- Hoca "Bunun farkı ne?" derse: "Çoğu demo yalnızca bir skor verir; burada skorun nasıl karara dönüştüğü de görünüyor."

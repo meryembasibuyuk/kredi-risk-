@@ -20,6 +20,13 @@ Uygulamayı kurulum yapmadan tarayıcıda veya telefonda deneyebilirsin: **https
 Poster için baskı kalitesinde QR kodları `reports/poster/` altındadır; adres değişirse `python src/qr_uret.py --demo <yeni adres>` ile yeniden üretilir.
 Sunum akışı ve olası sorular: `docs/sunum_notlari.md`.
 
+## Projeye Özgü Arayüz: "Kredide yönünüzü bilin"
+
+- **Risk Pusulası:** Risk olasılığını ve üç karar bölgesini ibreli bir kadranda gösterir; eşikler değişince bölgeler de değişir.
+- **Karar Rotası:** Kararın geçtiği beş durağı (bilgiler → model → güvence kuralları → güven kontrolü → sonuç) açıkça gösterir;
+  bir kural kararı değiştirdiyse hangi kuralın neyi neye çevirdiği görülür.
+- Logo ve pusula çizimleri kodla üretilir (`src/pusula.py`); hazır görsel kullanılmaz.
+
 ## Projenin Amaçları
 
 - Kredi geri ödememe riskini tahmin edebilen makine öğrenmesi modelleri geliştirmek.

@@ -23,6 +23,7 @@ import turkiye_kurallari  # noqa: E402
 import yapay_zeka  # noqa: E402
 import kullanici  # noqa: E402
 import ozel_durumlar  # noqa: E402
+import pusula  # noqa: E402
 import xai  # noqa: E402
 from decision_support import (EGITIM_TEMERRUT_ORANI, MODEL_YOLU, OOF_YOLU, bddk_takip_tablosu,  # noqa: E402
                               hedef_orana_gore_esik, karar_ver, meta_yukle, taban_orani_duzelt)
@@ -41,7 +42,7 @@ ADLAR = {"limit_kullanim_orani": "Limit kullanımı", "odeme_orani": "Ödeme ora
          "gecikme_sayisi": "Gecikilen ay sayısı", "en_uzun_gecikme": "En uzun gecikme",
          "son_ay_gecikme": "Son ay gecikmesi", "AGE": "Yaş"}
 
-st.set_page_config(page_title="Kredi Pusulası | Kredi Riski Tahmini", page_icon="🏦", layout="wide")
+st.set_page_config(page_title="Kredi Pusulası | Kredi Riski Tahmini", page_icon="🧭", layout="wide")
 
 with open(os.path.join(KOK, "assets", "asistan.svg"), "rb") as _simge:
     ASISTAN_SIMGE = "data:image/svg+xml;base64," + base64.b64encode(_simge.read()).decode()
@@ -57,13 +58,12 @@ header[data-testid="stHeader"] {background: transparent; pointer-events: none;}
 .ustbant {position: fixed; top: 0; left: 0; right: 0; height: 4rem; z-index: 998; display: flex; align-items: center; gap: .7rem;
           padding: 0 max(1.2rem, calc((100vw - 1180px) / 2 + 5rem)); background: #fff; border-bottom: 1px solid #DCE3EF;
           box-shadow: 0 2px 10px rgba(11,46,89,.08);}
-.ustbant .logo {width: 2.4rem; height: 2.4rem; border-radius: 10px; background: linear-gradient(135deg, #0B2E59, #0B4EA2);
-                color: #fff; display: grid; place-items: center; font-size: 1.3rem; flex: none;}
+.ustbant .logo {width: 2.4rem; height: 2.4rem; flex: none;}
 .ustbant b {display: block; font-size: 1.2rem; color: #0B2E59; line-height: 1.15; white-space: nowrap;}
 .ustbant small {display: block; font-size: .74rem; opacity: .65;}
-.st-key-kahraman {padding: 2.2rem 2.2rem 1.8rem 2.2rem; border-radius: 18px; margin: .2rem 0 .4rem 0; color: #fff;
-       background: radial-gradient(circle at 88% 15%, rgba(255,255,255,.18), transparent 38%),
-                   linear-gradient(120deg, #0B2E59 0%, #0B4EA2 60%, #1673C9 100%);}
+.st-key-kahraman {padding: 2.2rem 16rem 1.8rem 2.2rem; border-radius: 18px; margin: .2rem 0 .4rem 0; color: #fff;
+       background: url(PUSULA_ADRESI) right 2rem center / 12.5rem no-repeat,
+                   linear-gradient(120deg, #0B2E59 0%, #0B4EA2 65%, #1673C9 100%);}
 .st-key-kahraman h1 {margin: 0; font-size: 2.1rem; line-height: 1.2; color: #fff; max-width: 40rem; padding: 0;}
 .st-key-kahraman p {color: #fff;}
 .st-key-kahraman button {border-radius: 999px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.45);
@@ -74,7 +74,28 @@ header[data-testid="stHeader"] {background: transparent; pointer-events: none;}
 .st-key-hizli button {min-height: 3.6rem; font-weight: 600; background: #fff; border: 1px solid #DCE3EF;
                       box-shadow: 0 2px 10px rgba(11,46,89,.07);}
 .st-key-hizli button:hover {border-color: #0B4EA2; box-shadow: 0 4px 16px rgba(11,78,162,.18);}
+[data-testid="stTabs"] [role="tablist"] {background: #fff; border: 1px solid #DCE3EF;
+       border-radius: 14px; padding: .3rem; gap: .25rem; box-shadow: 0 2px 10px rgba(11,46,89,.06); overflow-x: auto;}
+[data-testid="stTabs"] [data-testid="stTab"] {border-radius: 10px; padding: 0 1rem; height: 2.5rem; border: 0;}
+[data-testid="stTabs"] [data-testid="stTab"]:hover {background: #EDF2FB;}
+[data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"] {background: #0B2E59;}
+[data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"] p {color: #fff;}
 [data-testid="stTabs"] [data-testid="stTab"] p {font-size: 1rem; font-weight: 600;}
+[data-testid="stTabs"] .react-aria-SelectionIndicator {display: none;}
+.rota {list-style: none; display: flex; gap: .6rem; padding: 0; margin: .4rem 0 1rem 0;}
+.rota li {flex: 1 1 0; position: relative; margin: 0; padding: .9rem .75rem .75rem .75rem; background: #fff;
+          border: 1px solid #DCE3EF; border-top: 4px solid var(--c); border-radius: 12px;}
+.rota li:not(:last-child)::after {content: '›'; position: absolute; right: -.55rem; top: 40%; color: #64748B;
+          font-size: 1.3rem; line-height: 1; z-index: 1;}
+.rota i {display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--c);
+          color: #fff; font-style: normal; font-weight: 700; font-size: .8rem; margin-bottom: .4rem;}
+.rota b {display: block; font-size: .86rem;}
+.rota span {display: block; font-size: .78rem; opacity: .75; line-height: 1.35;}
+.kadran {display: block; width: 100% !important; max-width: 17rem !important; height: auto !important; margin: 0 auto;}
+.giris-baslik {text-align: center; margin-bottom: .6rem;}
+.giris-baslik img {width: 3.4rem; height: 3.4rem;}
+.giris-baslik b {display: block; font-size: 1.15rem; color: #0B2E59; margin-top: .4rem;}
+.giris-baslik span {font-size: .82rem; opacity: .7;}
 [data-testid="stExpander"] details {background: #fff;}
 .altbilgi {margin-top: 2.5rem; padding: 1.4rem 1.6rem; border-radius: 16px; background: #0B2E59; color: #C9D6EA;
            font-size: .82rem; display: flex; flex-wrap: wrap; gap: 1.2rem 2.5rem;}
@@ -84,10 +105,6 @@ header[data-testid="stHeader"] {background: transparent; pointer-events: none;}
 .karar .b {font-size: .85rem; opacity: .75; margin: 0;}
 .karar .r {font-size: 2.3rem; font-weight: 700; margin: .1rem 0; line-height: 1.1;}
 .karar .k {font-size: 1.15rem; font-weight: 600; margin: 0;}
-.gauge {position: relative; height: 14px; border-radius: 8px; overflow: hidden; display: flex; margin: 1.1rem 0 .2rem 0;}
-.gauge .seg {height: 100%;}
-.gauge-wrap {position: relative;}
-.gauge-wrap .marker {position: absolute; top: -5px; width: 4px; height: 24px; background: currentColor; border-radius: 2px;}
 .gauge-etiket {display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .8rem; font-size: .8rem; margin-top: .4rem;}
 .st-key-ust_araclar {position: fixed; top: .75rem; right: max(3.8rem, calc((100vw - 1180px) / 2 + 5rem));
                      width: auto !important; z-index: 999;}
@@ -98,10 +115,17 @@ header[data-testid="stHeader"] {background: transparent; pointer-events: none;}
 @media (max-width: 640px) {
   .ustbant {padding: 0 .7rem; gap: .45rem;}
   [data-testid="stToolbar"] {display: none;}
-  .ustbant .logo {width: 1.9rem; height: 1.9rem; font-size: 1rem;}
+  .ustbant .logo {width: 1.9rem; height: 1.9rem;}
   .ustbant b {font-size: .9rem;}
   .ustbant small {display: none;}
-  .st-key-kahraman {padding: 1.3rem 1.1rem;}
+  .st-key-kahraman {padding: 1.3rem 1.1rem; background: linear-gradient(120deg, #0B2E59, #0B4EA2 65%, #1673C9);}
+  .rota {flex-direction: column; gap: .45rem;}
+  .rota li {display: flex; gap: .7rem; align-items: center; border-top-width: 1px; border-left: 4px solid var(--c);
+            padding: .55rem .7rem;}
+  .rota li::after {display: none;}
+  .rota i {flex: none; margin: 0;}
+  [data-testid="stTabs"] [data-testid="stTab"] {padding: 0 .55rem;}
+  [data-testid="stTabs"] [data-testid="stTab"] p {font-size: .86rem;}
   .st-key-kahraman h1 {font-size: 1.4rem;}
   .st-key-ust_araclar {right: .6rem; top: .75rem; gap: .3rem !important;}
   .st-key-ust_araclar button {padding: .2rem .6rem;}
@@ -131,10 +155,11 @@ header[data-testid="stHeader"] {background: transparent; pointer-events: none;}
 .eksen i {position: absolute; top: 0; bottom: 0; border-radius: 3px;}
 </style>
 <div class="ustbant">
-  <div class="logo">🧭</div>
+  <img class="logo" alt="" src="LOGO_ADRESI">
   <div><b>Kredi Pusulası</b><small>Açıklanabilir yapay zekâ ile kredi riski tahmini</small></div>
 </div>
-""".replace("SIMGE_ADRESI", ASISTAN_SIMGE), unsafe_allow_html=True)
+""".replace("SIMGE_ADRESI", ASISTAN_SIMGE).replace("LOGO_ADRESI", pusula.veri_adresi(pusula.logo_svg()))
+            .replace("PUSULA_ADRESI", pusula.veri_adresi(pusula.suslu_pusula_svg())), unsafe_allow_html=True)
 
 
 @st.cache_resource
@@ -195,8 +220,10 @@ def giris_paneli():
         st.error("Kullanıcı adı veya parola hatalı.")
 
     if not ad:
-        st.markdown("#### Hoş geldiniz 👋")
-        st.caption("Giriş isteğe bağlıdır; giriş yaparsanız başvurularınız geçmişe kaydedilir.")
+        st.markdown(
+            f'<div class="giris-baslik"><img alt="" src="{pusula.veri_adresi(pusula.logo_svg())}">'
+            '<b>Rotanızı kaydedin</b><span>Giriş isteğe bağlıdır. Giriş yaparsanız riskinizin '
+            'zaman içinde nasıl değiştiğini görürsünüz.</span></div>', unsafe_allow_html=True)
         s_giris, s_kayit = st.tabs(["Giriş yap", "Kayıt ol"])
         with s_giris, st.form("giris_formu", border=False):
             yeni_ad = st.text_input("Kullanıcı adı", placeholder="örn. meryem")
@@ -313,23 +340,19 @@ KARAR_ACIKLAMA = {"Onayla": "Risk düşük; otomatik onay bölgesinde.",
 def risk_karti(risk: float, karar: str, esik_onay: float, esik_red: float, ozel_kural: bool = False):
     renk, zemin = RENK[karar]
     anlatim = ("Özel durum kuralıyla değişti; aşağıdaki açıklamaya bakın." if ozel_kural else KARAR_ACIKLAMA[karar])
-    st.markdown(
+    kadran, kart = st.columns([1, 1.7], vertical_alignment="center")
+    kadran.markdown(f'<img class="kadran" alt="Risk pusulası: %{risk * 100:.1f}, {karar}" '
+                    f'src="{pusula.veri_adresi(pusula.kadran_svg(risk, karar, esik_onay, esik_red))}">',
+                    unsafe_allow_html=True)
+    onay, red = esik_onay * 100, esik_red * 100
+    kart.markdown(
         f'<div class="karar" style="--c:{renk};--bg:{zemin}">'
         f'<p class="b">Temerrüt risk olasılığı</p><p class="r">%{risk * 100:.1f}</p>'
         f'<p class="k">Karar önerisi: {karar}</p>'
-        f'<p class="b">{anlatim}</p></div>', unsafe_allow_html=True)
-    onay, red = esik_onay * 100, esik_red * 100
-    konum = min(max(risk * 100, 0.5), 99.5)
-    st.markdown(
-        '<div class="gauge-wrap">'
-        f'<div class="gauge"><div class="seg" style="width:{onay}%;background:#2E9E5B"></div>'
-        f'<div class="seg" style="width:{red - onay}%;background:#E0A100"></div>'
-        f'<div class="seg" style="width:{100 - red}%;background:#D64545"></div></div>'
-        f'<div class="marker" style="left:calc({konum}% - 2px)"></div>'
+        f'<p class="b">{anlatim}</p></div>'
         f'<div class="gauge-etiket"><span>🟢 Onayla: %{onay:.0f} altı</span>'
         f'<span>🟡 İnceleme: %{onay:.0f}-%{red:.0f}</span>'
-        f'<span>🔴 Reddet: %{red:.0f} ve üstü</span></div></div>',
-        unsafe_allow_html=True)
+        f'<span>🔴 Reddet: %{red:.0f} ve üstü</span></div>', unsafe_allow_html=True)
 
 
 SEKMELER = ["📝 Başvuru", "🏛️ Bankalar", "🔍 Model", "⚙️ Diğer"]
@@ -352,8 +375,8 @@ def sekmeye_git(sekme, kredi_turu=None, banka_sekmesi=BANKA_HESAP, diger_sekmesi
 
 
 with st.container(key="kahraman"):
-    st.markdown("# Kredi başvurusu yapmadan önce riskinizi görün")
-    st.markdown("Bilgilerinizi girin; sonucu nedenleriyle birlikte öğrenin, bankaların referans faizlerini karşılaştırın.")
+    st.markdown("# Kredide yönünüzü bilin")
+    st.markdown("Başvurmadan önce riskinizi görün: nedenini öğrenin, onaya giden rotanızı çizin.")
     with st.container(horizontal=True):
         st.button("🔎 Nedenleri nasıl açıklanıyor?", on_click=sekmeye_git, args=(SEKMELER[2],), key="rozet_neden")
         st.button("🏛️ 13 banka karşılaştırması", on_click=sekmeye_git, args=(SEKMELER[1], "İhtiyaç"), key="rozet_banka")
@@ -604,6 +627,9 @@ with t1:
             st.info(f"Olasılık, hedef popülasyon temerrüt oranı %{s['hedef_oran']:.2f} varsayımıyla uyarlandı; "
                     f"karar eşikleri bu orana göre hesaplandı (Onayla < %{e_onay * 100:.0f}, Reddet ≥ %{e_red * 100:.0f}).")
         risk_karti(risk, karar, e_onay, e_red, ozel.degisti)
+        st.subheader("🗺️ Karar Rotası")
+        st.caption("Sonucunuz bu duraklardan geçerek oluştu.")
+        rota_yeri = st.empty()
         g1, g2 = st.columns([1.3, 1])
         g1.markdown(gorsel.yuz_kisi_html(risk, RENK[karar][0]), unsafe_allow_html=True)
         g2.markdown(gorsel.siralama_html(gorsel.daha_riskli_orani(s["ham_risk"], p_test)), unsafe_allow_html=True)
@@ -620,6 +646,8 @@ with t1:
                 st.markdown(f"Gecikme hiç olmamış sayılsaydı model riski yaklaşık **%{kapali * 100:.1f}** olurdu.")
 
         guven = guven_karti(girdi, s["ham_risk"], s["hedef_oran"] / 100 if s["uyarlandi"] else None)
+        rota_yeri.markdown(pusula.rota_html(pusula.rota_adimlari(
+            risk, ozel.model_karari, karar, [d.ad for d in ozel.durumlar], guven.guven_seviyesi)), unsafe_allow_html=True)
         _, guven_notu = guvenli_karar(karar, guven.guven_seviyesi)
         if guven_notu:
             st.warning("⚠️ " + guven_notu)
