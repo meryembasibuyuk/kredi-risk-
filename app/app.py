@@ -50,10 +50,13 @@ st.markdown("""
 <style>
 .st-key-asistan_kutu button p::before {content: ''; display: inline-block; width: 1.6rem; height: 1.6rem; margin-right: .4rem;
     vertical-align: middle; background: url(SIMGE_ADRESI) center / contain no-repeat;}
-header[data-testid="stHeader"] {background: transparent;}
-.block-container, [data-testid="stMainBlockContainer"] {max-width: 1180px; padding-top: 3.6rem; padding-bottom: 2rem;}
-.ustbant {display: flex; align-items: center; gap: .7rem; min-height: 4rem; padding: .6rem 1.2rem;
-          background: #fff; border: 1px solid #DCE3EF; border-radius: 14px; box-shadow: 0 2px 10px rgba(11,46,89,.07);}
+header[data-testid="stHeader"] {background: transparent; pointer-events: none;}
+[data-testid="stToolbar"] > * {pointer-events: auto;}
+[data-testid="stTabs"] {scroll-margin-top: 4.6rem;}
+.block-container, [data-testid="stMainBlockContainer"] {max-width: 1180px; padding-top: 4.6rem; padding-bottom: 2rem;}
+.ustbant {position: fixed; top: 0; left: 0; right: 0; height: 4rem; z-index: 998; display: flex; align-items: center; gap: .7rem;
+          padding: 0 max(1.2rem, calc((100vw - 1180px) / 2 + 5rem)); background: #fff; border-bottom: 1px solid #DCE3EF;
+          box-shadow: 0 2px 10px rgba(11,46,89,.08);}
 .ustbant .logo {width: 2.4rem; height: 2.4rem; border-radius: 10px; background: linear-gradient(135deg, #0B2E59, #0B4EA2);
                 color: #fff; display: grid; place-items: center; font-size: 1.3rem; flex: none;}
 .ustbant b {display: block; font-size: 1.2rem; color: #0B2E59; line-height: 1.15; white-space: nowrap;}
@@ -86,20 +89,21 @@ header[data-testid="stHeader"] {background: transparent;}
 .gauge-wrap {position: relative;}
 .gauge-wrap .marker {position: absolute; top: -5px; width: 4px; height: 24px; background: currentColor; border-radius: 2px;}
 .gauge-etiket {display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .8rem; font-size: .8rem; margin-top: .4rem;}
-.st-key-ust_araclar {position: fixed; top: 4.15rem; right: max(1.6rem, calc((100vw - 1180px) / 2 + 5.6rem));
+.st-key-ust_araclar {position: fixed; top: .75rem; right: max(3.8rem, calc((100vw - 1180px) / 2 + 5rem));
                      width: auto !important; z-index: 999;}
 .st-key-ust_araclar button {border-radius: 999px; background: #fff; box-shadow: 0 3px 12px rgba(11,46,89,.18);}
 .st-key-asistan_kutu button, .st-key-asistan_kutu button:hover, .st-key-asistan_kutu button:focus,
 .st-key-asistan_kutu button:active, .st-key-asistan_kutu button[aria-expanded="true"] {
     background: #E8590C !important; color: #fff !important; border-color: #E8590C !important;}
 @media (max-width: 640px) {
-  .ustbant {padding: .5rem .6rem; gap: .45rem;}
+  .ustbant {padding: 0 .7rem; gap: .45rem;}
+  [data-testid="stToolbar"] {display: none;}
   .ustbant .logo {width: 1.9rem; height: 1.9rem; font-size: 1rem;}
   .ustbant b {font-size: .9rem;}
   .ustbant small {display: none;}
   .st-key-kahraman {padding: 1.3rem 1.1rem;}
   .st-key-kahraman h1 {font-size: 1.4rem;}
-  .st-key-ust_araclar {right: 1.3rem; top: 4.2rem; gap: .3rem !important;}
+  .st-key-ust_araclar {right: .6rem; top: .75rem; gap: .3rem !important;}
   .st-key-ust_araclar button {padding: .2rem .6rem;}
   .st-key-ust_araclar button p {font-size: .8rem;}
   .st-key-hizli [data-testid="stHorizontalBlock"] {flex-wrap: wrap; gap: .5rem;}
