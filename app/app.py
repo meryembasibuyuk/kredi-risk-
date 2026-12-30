@@ -981,7 +981,7 @@ def kredi_hesaplayici(s):
         st.dataframe(plan, width="stretch", hide_index=True)
         st.download_button("⬇️ Ödeme planını indir", plan.to_csv(index=False), "odeme_plani.csv", "text/csv")
     st.caption(("Konut kredisinde KKDF ve BSMV yoktur. " if tur == "Konut" else "Taksitlere KKDF ve BSMV dahildir. ")
-               + ("Faizler referans değerdir (kaynak sayfada kontrol tarihi yok); " if tur == "Taşıt" else "Faizler 25 Aralık 2026 tarihli referans değerlerdir; ")
+               + ("Faizler referans değerdir (kaynak sayfada kontrol tarihi yok); " if tur == "Taşıt" else "Faizler 26-30 Aralık 2026 tarihli referans değerlerdir; ")
                + "ekspertiz, sigorta ve masraflar dahil değildir. Kesin teklif için bankaya başvurun.")
 
 
@@ -1061,7 +1061,7 @@ with b_uygun:
                         st.write("- " + n)
 
         st.caption(
-            "Referans faizler ikincil bir karşılaştırma sitesinden alınmış, tarihli (25 Aralık 2026, 50.000 TL / 24 ay) ve günlük değişen "
+            "Referans faizler ikincil bir karşılaştırma sitesinden alınmış, tarihli (26-30 Aralık 2026, çoğunlukla 50.000 TL / 24 ay) ve günlük değişen "
             "değerlerdir; aylık oldukları varsayılmıştır. Taksitlere KKDF ve BSMV eklenmiştir; masraf ve sigorta dahil değildir. "
             "Azami tutar yalnızca taksit/gelir sınırına göre hesaplanır; bankanın vereceği limit farklı olabilir."
         )
