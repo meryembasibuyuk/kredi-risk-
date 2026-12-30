@@ -134,7 +134,7 @@ class AkisTest(unittest.TestCase):
         at = AppTest.from_file(APP, default_timeout=180).run()
         self.assertEqual(at.button(key="karar_ver").label, "⚖️ Karar Ver")
         at.button(key="karar_ver").click().run()
-        self.assertTrue(any("SHAP nedir" in e.label for e in at.expander))
+        self.assertTrue(any("SHAP ve LIME nedir" in e.label for e in at.expander))
 
 
 if __name__ == "__main__":

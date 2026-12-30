@@ -19,6 +19,15 @@ BOLUMLER = [
      "- İbre, ödemede temerrüde düşme olasılığını gösterir. Sağa gittikçe risk artar.\n"
      "- 🟢 Yeşil bölge: **Onayla**. 🟡 Sarı: **Manuel İnceleme** (bir uzman bakmalı). 🔴 Kırmızı: **Reddet**.\n"
      "- **Karar Rotası** sonucun hangi adımlardan geçtiğini gösterir. Bir kural kararı değiştirdiyse 3. durakta yazar."),
+    ("⚖️ Özel durumlar: model tek başına karar vermez",
+     "Model tutarları ve geliri görmez. Bu yüzden açık kurallar vardır; bir kural öneriyi en fazla bir kademe değiştirir.\n\n"
+     "| Durum | Koşul | Ne olur? | Denemek için |\n"
+     "| --- | --- | --- | --- |\n"
+     "| Unutulan küçük borç | Gecikmiş borç en fazla 500 TL ya da limitin %1'i, en fazla 3 ay gecikmeli, en uzun 2 ay, ödeme oranı en az %80 | Bir kademe yumuşar | 🧾 Küçük borcunu unutan |\n"
+     "| Ağır gecikme | En uzun gecikme 3 ay ve üzeri | Otomatik onay verilmez | ⚠️ Sürekli geciken |\n"
+     "| Borç yükü yüksek | Mevcut taksit gelirin %50'sinden fazla | Otomatik onay verilmez | Formda taksiti yüksek girin |\n"
+     "| İstenen kredi yüksek | Yeni taksit ile birlikte gelirin %50'si aşılıyor | Otomatik onay verilmez | 💸 Geliri yetmeyen |\n"
+     "| Limiti çok kullanıp tam ödeyen | Limit kullanımı %80 ve üzeri, ödeme %95 ve üzeri, gecikme yok | Yalnızca not düşülür | Borç ve ödemeyi limite yakın girin |"),
     ("🔎 Sonuç ekranındaki bölümler",
      "- **Neden?** Riskinizi artıran ve azaltan bilgiler (SHAP).\n"
      "- **Ne yapmalıyım?** Riski düşürecek görevler ve öneriler.\n"
@@ -47,6 +56,7 @@ BOLUMLER = [
      "- **Limit kullanımı:** kart borcunun limite oranı.\n"
      "- **Ödeme oranı:** borcun ne kadarını ödediğiniz.\n"
      "- **SHAP:** her bilginin sonuca ne kadar etki ettiğini gösteren yöntem.\n"
+     "- **LIME:** girdileri biraz değiştirip, o kişiye özel basit bir açıklama çıkaran ikinci yöntem.\n"
      "- **BDDK takip oranı:** bankalarda geri ödenmeyip takibe düşen kredilerin payı."),
 ]
 

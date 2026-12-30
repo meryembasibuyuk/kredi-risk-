@@ -50,6 +50,8 @@ _KONULAR = [
     (("onaylanır", "onay çıkar", "verirler"), "sonuc"),
     (("nasıl hesapla", "nasıl çalış"), "Model; gecikme geçmişi, limit kullanımı, ödeme oranı ve yaştan temerrüt olasılığını hesaplar. Bu olasılık eşiklerle karşılaştırılıp karar önerisine çevrilir."),
     (("alabil", "ne kadar kredi"), "secenek"),
+    (("lime", "lıme"), "SHAP ve LIME modelin kararını açıklayan iki yöntemdir. SHAP her bilginin riski tipik bir müşteriye göre kaç puan değiştirdiğini hesaplar. LIME bilgilerinizi biraz değiştirip modelin tepkisinden, yalnızca sizin çevrenizde geçerli basit bir açıklama çıkarır. LIME grafiği **🔬 Detay** sekmesindedir."),
+    (("özel durum", "spesifik"), "Beş özel durum kuralı var: unutulan küçük borç, 90+ gün ağır gecikme, yüksek borç yükü, gelire göre yüksek istenen taksit ve limiti çok kullanıp borcu tam ödeme (yalnızca not). Ayrıntısı **📖 Rehber** bölümünde."),
     (("shap",), "SHAP, her bilginin riskinizi tipik bir müşteriye göre ne kadar artırdığını ya da azalttığını gösterir."),
     (("neden", "niye", "sebep"), "nedenler"),
     (("ne yap", "nasıl", "düşür", "iyileştir", "onay al", "görev"), "gorevler"),
@@ -91,7 +93,7 @@ def yerel_cevap(soru: str, baglam: dict) -> str:
 
 # (anahtar kelimeler, hedef bölüm, düğme yazısı): asistan cevabının altında "beni oraya götür" düğmesi
 _YONLER = [
-    (("nasıl kullan", "nasıl kullanıl", "kılavuz", "rehber", "pusula", "kadran", "rota", "gizli", "kvkk", "verilerim",
+    (("nasıl kullan", "nasıl kullanıl", "kılavuz", "rehber", "pusula", "kadran", "rota", "özel durum", "spesifik", "gizli", "kvkk", "verilerim",
       "bilgilerim"), "rehber", "📖 Rehberi aç"),
     (("konut", "ev kredisi"), "konut", "🏠 Konut kredisi hesabını aç"),
     (("taşıt", "araç", "araba"), "tasit", "🚗 Taşıt kredisi hesabını aç"),

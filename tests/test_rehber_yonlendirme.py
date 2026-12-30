@@ -46,3 +46,9 @@ def test_gecikme_varsa_sure_en_az_bir_ay_sayilir():
     assert not at.exception
     assert at.session_state["s"]["girdi"]["en_uzun_gecikme"].iloc[0] == 1
     assert any("en az 1 aydır" in w.value for w in at.warning)
+
+
+def test_lime_ve_ozel_durum_sorulari():
+    assert "LIME" in asistan.yerel_cevap("SHAP ve LIME ne demek?", {})
+    assert "Beş özel durum" in asistan.yerel_cevap("Spesifik durumlarda nasıl davranıyor?", {})
+    assert "%20" in asistan.yerel_cevap("Asgari ödeme ve limit nedir?", {})

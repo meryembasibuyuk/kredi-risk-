@@ -691,11 +691,14 @@ with t1:
             st.markdown(nedenler)
             st.markdown(gorsel.etki_html(etki, ADLAR), unsafe_allow_html=True)
             st.caption("Puanlar yukarıdaki riskle aynı ölçektedir ve tipik bir müşteriye göre hesaplanır.")
-            with st.expander("💡 SHAP nedir, ne işe yarar?"):
+            with st.expander("💡 SHAP ve LIME nedir, ne işe yarar?"):
                 st.markdown("SHAP, modelin verdiği risk puanının **neden** öyle çıktığını gösterir: her bilginin (gecikme, limit "
                             "kullanımı, ödeme oranı, yaş) riski tipik bir müşteriye göre kaç puan artırdığını ya da azalttığını hesaplar. "
                             "Böylece model kapalı bir kutu olmaz; başvuran sonucu anlayabilir, uzman da kararı denetleyebilir. "
                             "SHAP modelin davranışını açıklar, neden-sonuç ilişkisini kanıtlamaz.")
+                st.markdown("**LIME** aynı soruya ikinci bir yoldan bakar: bilgilerinizi biraz değiştirip modelin tepkisini "
+                            "izler ve yalnızca sizin çevrenizde geçerli basit bir modelle hangi bilginin etkili olduğunu söyler. "
+                            "İkisi aynı yönü gösteriyorsa açıklamaya daha çok güvenebiliriz. LIME grafiği **🔬 Detay** sekmesindedir.")
 
         with s_yap:
             st.subheader("🏋️ Kredi koçunuz")
