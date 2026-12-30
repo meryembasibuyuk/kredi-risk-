@@ -106,12 +106,14 @@ Süreç kaydı olarak yalnızca `notebooks/eski/03_model_egitimi_eski_22_ozellik
   için doğrulanmış bir risk tahmini olarak yorumlanmamalıdır.
 - **Taban oranı:** Kalibre olasılıklar %22,1'lik eğitim temerrüt oranına bağlıdır. Hedef popülasyonun oranı farklıysa olasılıklar
   sistematik olarak sapar. `decision_support.taban_orani_duzelt` logit uzayında sabit kaydırma (prior shift düzeltmesi) uygular;
-  uygulamada "Gelişmiş" bölümünden bir **senaryo** olarak denenebilir. Türkiye için doğrulanmış bir temerrüt oranı yoktur
-  (TBB takip sayıları tek başına temerrüt oranı değildir), bu nedenle varsayılan düzeltme uygulanmaz.
+  uygulamada varsayılan olarak BDDK kredi kartı takip oranı kullanılır ("⚙️ Hesaplama ayarı" bölümünden değiştirilebilir).
+  Takip oranı gerçek temerrüt oranının yerine kullanılan bir varsayımdır; Türkiye için doğrulanmış bir temerrüt oranı yoktur.
 - **Kaymanın kapsamı:** Düzeltme yalnızca taban oranını ele alır; özellik dağılımı ve özellik-temerrüt ilişkisinin Türkiye'de de
   aynı olduğu varsayımı doğrulanamaz. Dış doğrulama olarak ikinci bir veri setiyle (Give Me Some Credit) karşılaştırma yapıldı, bkz. "Dış doğrulama" bölümü.
 - **Banka modülü:** Model riski bankadan bağımsızdır; bankalar yalnızca yayımlanan şartlar ve referans faiz bakımından ayrışır.
   Bu nedenle modül "onay şansı" değil, **ön uygunluk ve maliyet karşılaştırması** olarak sunulur.
+- **Ödeme oranı etkisi tekdüze değil:** Gecikmesi olmayan profillerde model, ekstrenin tamamını ödeyene bir kısmını ödeyenden
+  yaklaşık 1 puana kadar daha yüksek risk verebiliyor. Asistan senaryolarında 1 puandan küçük değişiklikler "belirgin değişmez" sayılır.
 - **Zaman doğrulaması:** Veri yalnızca 6 aylık bir dönemi kapsadığı için zamansal (out-of-time) doğrulama yapılamamaktadır.
 
 ## Ek özellik denemesi (ablasyon)

@@ -176,7 +176,6 @@ ESIK_RED = meta["esik_red"]
 
 @st.cache_data
 def oof_yukle():
-    import numpy as np
     d = np.load(OOF_YOLU)
     return d["y"], d["p"]
 
@@ -561,6 +560,9 @@ with t1:
     if gecikme_sayisi == 0 and en_uzun > 0:
         st.warning("Gecikme ay sayısı 0 iken en uzun gecikme 0'dan büyük olamaz; gecikme ay sayısı 1 kabul edildi.")
         gecikme_sayisi = 1
+    if gecikme_sayisi > 0 and en_uzun == 0:
+        st.warning("Gecikme yaşanan ay varsa en uzun gecikme en az 1 aydır; 1 ay kabul edildi.")
+        en_uzun = 1
     if gecikme_sayisi == 6 and son_ay == 0:
         st.warning("Son 6 ayın 6'sında gecikme varsa son ayda da gecikme vardır; son ay gecikmesi 1 ay kabul edildi.")
         son_ay = 1
@@ -1331,7 +1333,8 @@ def asistan_penceresi():
         if senaryo:  # rakamı risk modeli hesaplar, dil modeline bırakılmaz
             once = koc.risk_hesapla(model, girdi, {}, duzelt) * 100
             sonra = koc.risk_hesapla(model, girdi, senaryo[1], duzelt) * 100
-            yon = "düşer" if sonra < once - 0.05 else "yükselir" if sonra > once + 0.05 else "belirgin değişmez"
+            # 1 puandan küçük oynamalar modelin gürültüsüdür; yön olarak sunulmaz
+            yon = "düşer" if sonra <= once - 1 else "yükselir" if sonra >= once + 1 else "belirgin değişmez"
             cevap, yz, hata = (f"**Senaryo: {senaryo[0]}.** Model riski %{once:.1f} → %{sonra:.1f} ({yon}). "
                                "Bu bir benzetimdir; banka onayı sözü değildir."), False, None
             simdiki = ""

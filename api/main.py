@@ -56,6 +56,8 @@ class Basvuru(BaseModel):
             raise ValueError("son_ay_gecikme, en_uzun_gecikme değerinden büyük olamaz")
         if self.gecikme_sayisi == 0 and self.en_uzun_gecikme > 0:
             raise ValueError("gecikme_sayisi 0 iken gecikme süresi 0 olmalıdır")
+        if self.gecikme_sayisi > 0 and self.en_uzun_gecikme == 0:
+            raise ValueError("gecikme varsa en_uzun_gecikme en az 1 olmalıdır")
         if self.gecikme_sayisi == 6 and self.son_ay_gecikme == 0:
             raise ValueError("6 ayın 6'sında gecikme varsa son ayda da gecikme vardır")
         return self

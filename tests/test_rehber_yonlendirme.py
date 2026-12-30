@@ -36,3 +36,13 @@ def test_asistan_dugmesi_ilgili_bolume_goturur():
     at.button(key="yonlendir").click().run()
     assert not at.exception
     assert at.session_state["sekme"] == "🏛️ Bankalar" and at.session_state["kredi_turu"] == "Taşıt"
+
+
+def test_gecikme_varsa_sure_en_az_bir_ay_sayilir():
+    at = AppTest.from_file(APP, default_timeout=120).run()
+    [s for s in at.slider if s.label.startswith("Son 6 ayda kaç ay")][0].set_value(3)
+    at.run()
+    at.button(key="karar_ver").click().run()
+    assert not at.exception
+    assert at.session_state["s"]["girdi"]["en_uzun_gecikme"].iloc[0] == 1
+    assert any("en az 1 aydır" in w.value for w in at.warning)
