@@ -22,6 +22,12 @@ TUR_SAYISI = 200_000
 AZAMI_DENEME = 5
 KILIT_SANIYE = 5 * 60
 KULLANICI_RE = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
+EPOSTA_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$")
+KOD_SANIYE = 10 * 60
+KOD_ARALIK = 60          # aynı adrese iki kod arası en az süre
+SAATLIK_ADRES = 5        # bir adrese saatte en çok
+SAATLIK_TOPLAM = 40      # gönderici hesabı korumak için saatte en çok
+KOD_HATASI = "Kod hatalı veya süresi dolmuş."
 
 
 class KullaniciHatasi(ValueError):
@@ -37,6 +43,12 @@ def _baglan(db_yolu: str) -> sqlite3.Connection:
     con.execute("CREATE TABLE IF NOT EXISTS gecmis (id INTEGER PRIMARY KEY AUTOINCREMENT, ad TEXT NOT NULL, zaman TEXT NOT NULL, "
                 "risk REAL NOT NULL, model_karari TEXT NOT NULL, nihai_karar TEXT NOT NULL, ozet TEXT NOT NULL)")
     con.execute("CREATE TABLE IF NOT EXISTS deneme (ad TEXT PRIMARY KEY, sayi INTEGER NOT NULL, kilit REAL NOT NULL)")
+    if "eposta" not in [s[1] for s in con.execute("PRAGMA table_info(kullanici)")]:  # eski veritabanı
+        con.execute("ALTER TABLE kullanici ADD COLUMN eposta TEXT")
+    con.execute("CREATE UNIQUE INDEX IF NOT EXISTS eposta_tekil ON kullanici (eposta)")
+    con.execute("CREATE TABLE IF NOT EXISTS bekleyen (eposta TEXT, tur TEXT, ad TEXT, tuz BLOB, ozet BLOB, "
+                "kod_ozet BLOB NOT NULL, son REAL NOT NULL, deneme INTEGER NOT NULL, PRIMARY KEY (eposta, tur))")
+    con.execute("CREATE TABLE IF NOT EXISTS gonderim (eposta TEXT NOT NULL, zaman REAL NOT NULL)")
     return con
 
 
@@ -58,7 +70,7 @@ def kayit_ol(ad: str, parola: str, db_yolu: str = VARSAYILAN_DB) -> None:
     con = _baglan(db_yolu)
     try:
         with con:
-            con.execute("INSERT INTO kullanici VALUES (?,?,?,?)",
+            con.execute("INSERT INTO kullanici (ad, tuz, ozet, olusturma) VALUES (?,?,?,?)",
                         (ad.lower(), tuz, _ozet(parola, tuz), datetime.now(timezone.utc).isoformat()))
     except sqlite3.IntegrityError:
         raise KullaniciHatasi("Bu kullanıcı adı zaten alınmış.") from None
@@ -115,6 +127,8 @@ def hesabi_sil(ad: str, parola: str, db_yolu: str = VARSAYILAN_DB) -> None:
     try:
         with con:
             con.execute("DELETE FROM gecmis WHERE ad=?", (ad.strip().lower(),))
+            con.execute("DELETE FROM gonderim WHERE eposta IN (SELECT eposta FROM kullanici WHERE ad=?)", (ad.strip().lower(),))
+            con.execute("DELETE FROM bekleyen WHERE eposta IN (SELECT eposta FROM kullanici WHERE ad=?)", (ad.strip().lower(),))
             con.execute("DELETE FROM kullanici WHERE ad=?", (ad.strip().lower(),))
     finally:
         con.close()
@@ -148,3 +162,118 @@ def gecmisi_sil(ad: str, db_yolu: str = VARSAYILAN_DB) -> None:
             con.execute("DELETE FROM gecmis WHERE ad=?", (ad.lower(),))
     finally:
         con.close()
+
+
+# ------------------------------------------------------------------ E-posta doğrulama
+def _eposta_denetle(eposta: str) -> str:
+    eposta = eposta.strip().lower()
+    if len(eposta) > 254 or not EPOSTA_RE.match(eposta):
+        raise KullaniciHatasi("Geçerli bir e-posta adresi yazın.")
+    return eposta
+
+
+def _sinir_denetle(con: sqlite3.Connection, eposta: str) -> None:
+    simdi = time.time()
+    con.execute("DELETE FROM gonderim WHERE zaman < ?", (simdi - 3600,))
+    sayi, son = con.execute("SELECT COUNT(*), MAX(zaman) FROM gonderim WHERE eposta=?", (eposta,)).fetchone()
+    if son and simdi - son < KOD_ARALIK:
+        raise KullaniciHatasi("Yeni kod istemek için bir dakika bekleyin.")
+    if sayi >= SAATLIK_ADRES or con.execute("SELECT COUNT(*) FROM gonderim").fetchone()[0] >= SAATLIK_TOPLAM:
+        raise KullaniciHatasi("Çok fazla kod istendi. Bir saat sonra tekrar deneyin.")
+
+
+def _kod_yolla(con, eposta: str, tur: str, ad, tuz, ozet, gonder) -> None:
+    """Kodu üretir, yalnızca özetini saklar ve gonder(eposta, kod) ile yollar."""
+    kod = f"{secrets.randbelow(1_000_000):06d}"
+    with con:
+        con.execute("INSERT INTO gonderim VALUES (?,?)", (eposta, time.time()))
+        if gonder is None:  # kayıtlı olmayan adres: dışarıdan aynı görünsün
+            return
+        con.execute("INSERT OR REPLACE INTO bekleyen VALUES (?,?,?,?,?,?,?,0)",
+                    (eposta, tur, ad, tuz, ozet, hashlib.sha256(kod.encode()).digest(), time.time() + KOD_SANIYE))
+    try:
+        gonder(eposta, kod)
+    except Exception:
+        with con:
+            con.execute("DELETE FROM bekleyen WHERE eposta=? AND tur=?", (eposta, tur))
+        raise
+
+
+def kayit_kodu_iste(ad: str, parola: str, eposta: str, gonder, db_yolu: str = VARSAYILAN_DB) -> str:
+    """Bilgiler uygunsa e-postaya kod yollar. Hesap, kod doğrulanmadan açılmaz."""
+    ad = ad.strip().lower()
+    if not KULLANICI_RE.match(ad):
+        raise KullaniciHatasi("Kullanıcı adı 3-32 karakter olmalı (harf, rakam, _ . -).")
+    _parola_denetle(parola)
+    eposta = _eposta_denetle(eposta)
+    con = _baglan(db_yolu)
+    try:
+        if con.execute("SELECT 1 FROM kullanici WHERE ad=?", (ad,)).fetchone():
+            raise KullaniciHatasi("Bu kullanıcı adı zaten alınmış.")
+        if con.execute("SELECT 1 FROM kullanici WHERE eposta=?", (eposta,)).fetchone():
+            raise KullaniciHatasi("Bu e-posta ile zaten bir hesap var.")
+        _sinir_denetle(con, eposta)
+        tuz = secrets.token_bytes(16)
+        _kod_yolla(con, eposta, "kayit", ad, tuz, _ozet(parola, tuz), gonder)
+    finally:
+        con.close()
+    return eposta
+
+
+def sifirlama_kodu_iste(eposta: str, gonder, db_yolu: str = VARSAYILAN_DB) -> str:
+    """Adres kayıtlıysa parola sıfırlama kodu yollar; kayıtlı olup olmadığını belli etmez."""
+    eposta = _eposta_denetle(eposta)
+    con = _baglan(db_yolu)
+    try:
+        _sinir_denetle(con, eposta)
+        satir = con.execute("SELECT ad FROM kullanici WHERE eposta=?", (eposta,)).fetchone()
+        _kod_yolla(con, eposta, "sifirla", satir[0] if satir else None, None, None, gonder if satir else None)
+    finally:
+        con.close()
+    return eposta
+
+
+def _kod_denetle(con, eposta: str, tur: str, kod: str):
+    satir = con.execute("SELECT ad, tuz, ozet, kod_ozet, son, deneme FROM bekleyen WHERE eposta=? AND tur=?",
+                        (eposta, tur)).fetchone()
+    if satir is None or time.time() > satir[4] or satir[5] >= AZAMI_DENEME:
+        raise KullaniciHatasi(KOD_HATASI)
+    if not hmac.compare_digest(hashlib.sha256(kod.strip().encode()).digest(), satir[3]):
+        with con:
+            con.execute("UPDATE bekleyen SET deneme=deneme+1 WHERE eposta=? AND tur=?", (eposta, tur))
+        raise KullaniciHatasi(KOD_HATASI)
+    return satir[:3]
+
+
+def kaydi_dogrula(eposta: str, kod: str, db_yolu: str = VARSAYILAN_DB) -> str:
+    """Kod doğruysa hesabı açar ve kullanıcı adını döndürür."""
+    eposta = eposta.strip().lower()
+    con = _baglan(db_yolu)
+    try:
+        ad, tuz, ozet = _kod_denetle(con, eposta, "kayit", kod)
+        try:
+            with con:
+                con.execute("INSERT INTO kullanici (ad, tuz, ozet, olusturma, eposta) VALUES (?,?,?,?,?)",
+                            (ad, tuz, ozet, datetime.now(timezone.utc).isoformat(), eposta))
+                con.execute("DELETE FROM bekleyen WHERE eposta=? AND tur='kayit'", (eposta,))
+        except sqlite3.IntegrityError:
+            raise KullaniciHatasi("Bu kullanıcı adı veya e-posta artık alınmış.") from None
+    finally:
+        con.close()
+    return ad
+
+
+def parola_sifirla(eposta: str, kod: str, yeni: str, db_yolu: str = VARSAYILAN_DB) -> str:
+    eposta = eposta.strip().lower()
+    _parola_denetle(yeni)
+    con = _baglan(db_yolu)
+    try:
+        ad = _kod_denetle(con, eposta, "sifirla", kod)[0]
+        tuz = secrets.token_bytes(16)
+        with con:
+            con.execute("UPDATE kullanici SET tuz=?, ozet=? WHERE ad=?", (tuz, _ozet(yeni, tuz), ad))
+            con.execute("DELETE FROM bekleyen WHERE eposta=? AND tur='sifirla'", (eposta,))
+            con.execute("DELETE FROM deneme WHERE ad=?", (ad,))
+    finally:
+        con.close()
+    return ad

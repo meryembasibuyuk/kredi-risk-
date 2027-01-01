@@ -136,6 +136,7 @@ Sistem, Streamlit ile geliştirilmiş bir web arayüzü sunar (`streamlit run ap
 - "⚖️ Karar Ver" düğmesi ve açıklanabilir özel durum kuralları (unutulan küçük borç, ağır gecikme, yüksek borç yükü, gelire göre yüksek kredi talebi; `src/ozel_durumlar.py`)
 - 🎬 Tek tıkla demo senaryoları (düzenli ödeyen, sürekli geciken, küçük borcunu unutan, geliri yetmeyen)
 - İsteğe bağlı kullanıcı girişi ve başvuru geçmişi (`src/kullanici.py`)
+- ✉️ E-posta doğrulamalı kayıt ve parola yenileme (`src/eposta.py`): 6 haneli kod 10 dakika geçerlidir, 5 yanlış denemede düşer, gönderim sayısı sınırlıdır
 - Adımlı form ve sekmeli sonuç ekranı; "100 kişiden kaçı" görseli ve müşteri sıralaması (`src/gorsel.py`)
 - 💬 Asistana sor (sağ üstte açılır, `src/asistan.py`): Streamlit Secrets'ta `GEMINI_API_KEY` tanımlıysa Gemini ile, yoksa hazır cevaplarla çalışır
 - 📸 Ekstre fotoğrafından form doldurma (Başvuru, Gemini anahtarı gerekir) ve 📋 kredi karnesi (sonuç bölümü), `src/yapay_zeka.py`
@@ -245,6 +246,18 @@ Model ve ham veri repoda hazırdır; ek bir adım gerekmez:
 ```bash
 streamlit run app/app.py
 ```
+
+### E-posta doğrulamayı açma
+
+Streamlit Cloud'da **Settings → Secrets** alanına (yerelde `.streamlit/secrets.toml` dosyasına) ekleyin:
+
+```toml
+EPOSTA_ADRES = "projeniz@gmail.com"
+EPOSTA_SIFRE = "16 haneli Google uygulama şifresi"
+```
+
+Uygulama şifresi için Google hesabında 2 Adımlı Doğrulama açık olmalıdır. Bu iki değer yoksa kayıt e-posta istemeden çalışır.
+Şifreyi koda ya da GitHub'a yazmayın.
 
 ## API
 

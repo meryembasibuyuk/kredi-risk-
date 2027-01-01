@@ -14,6 +14,8 @@ Başvuru bölümündeki **🎬 Tek tıkla dene** düğmeleri örnek kişiyi dold
    hazır cevaplar çalışır.
 7. Zaman kalırsa **PDF raporu**, **🔍 Model** (ROC, kalibrasyon) ve **Giriş** ile risk geçmişi.
 
+- **E-posta doğrulama:** kayıt olurken adrese 6 haneli kod gider; kod doğrulanmadan hesap açılmaz. Kodun ve parolanın yalnızca özeti saklanır.
+
 ## Olası sorular
 
 **Asistan kararı kendisi mi veriyor?** Hayır. Kararı model ve açık kurallar verir; yapay zekâ (Gemini) hesaplanan sonucu

@@ -21,6 +21,7 @@ import kredi_hesaplama  # noqa: E402
 import senaryo_sorusu  # noqa: E402
 import turkiye_kurallari  # noqa: E402
 import yapay_zeka  # noqa: E402
+import eposta  # noqa: E402
 import kullanici  # noqa: E402
 import ozel_durumlar  # noqa: E402
 import pusula  # noqa: E402
@@ -205,6 +206,83 @@ ORNEK_UNUTULAN = {"toplam_kart_limiti_tl": 50000, "kart_borcu_tl": 25000, "aylik
                   "aylik_gelir_tl": 40000, "findeks_notu": 0}
 
 
+def _eposta_ayari():
+    """(adres, şifre) tanımlıysa döndürür; yoksa None ve kayıt e-postasız çalışır."""
+    def oku(ad):
+        try:
+            return st.secrets.get(ad) or os.environ.get(ad)
+        except FileNotFoundError:  # secrets dosyası yok
+            return os.environ.get(ad)
+    adres, sifre = oku("EPOSTA_ADRES"), oku("EPOSTA_SIFRE")
+    return (adres, sifre) if adres and sifre else None
+
+
+def _gonderici(ayar, amac):
+    return lambda alici, kod: eposta.kod_gonder(alici, kod, amac, *ayar)
+
+
+def kayit_dogrulamali(ayar):
+    """İki adım: bilgileri al ve kod yolla, sonra kodu doğrulayıp hesabı aç."""
+    bekleyen = st.session_state.get("kayit_eposta")
+    if not bekleyen:
+        with st.form("kayit_formu", border=False):
+            ad = st.text_input("Kullanıcı adı", help="3-32 karakter: harf (Türkçe karakter olmadan), rakam, _ . -")
+            adres = st.text_input("E-posta", placeholder="ornek@mail.com")
+            parola = st.text_input("Parola", type="password", help="En az 8 karakter; harf ve rakam içermeli.")
+            tekrar = st.text_input("Parola (tekrar)", type="password")
+            if st.form_submit_button("Doğrulama kodu gönder", type="primary", width="stretch"):
+                if parola != tekrar:
+                    st.error("Parolalar aynı değil.")
+                else:
+                    try:
+                        st.session_state["kayit_eposta"] = kullanici.kayit_kodu_iste(
+                            ad, parola, adres, _gonderici(ayar, "Hesap açma"))
+                        st.rerun()
+                    except (kullanici.KullaniciHatasi, eposta.EpostaHatasi) as hata:
+                        st.error(str(hata))
+        return
+    st.info(f"**{bekleyen}** adresine 6 haneli kod gönderdik. Gelmediyse spam klasörüne bakın.")
+    with st.form("kod_formu", border=False):
+        kod = st.text_input("Doğrulama kodu", max_chars=6)
+        if st.form_submit_button("Doğrula ve hesabı aç", type="primary", width="stretch"):
+            try:
+                st.session_state["kullanici"] = kullanici.kaydi_dogrula(bekleyen, kod)
+                del st.session_state["kayit_eposta"]
+                st.rerun()
+            except kullanici.KullaniciHatasi as hata:
+                st.error(str(hata))
+    st.button("↩️ Geri dön / yeniden kod iste", on_click=st.session_state.pop, args=("kayit_eposta", None))
+
+
+def parola_unuttum(ayar):
+    with st.expander("🔑 Parolamı unuttum"):
+        bekleyen = st.session_state.get("sifirlama_eposta")
+        if not bekleyen:
+            with st.form("unuttum_formu", border=False):
+                adres = st.text_input("Kayıtlı e-posta adresiniz")
+                if st.form_submit_button("Kod gönder", width="stretch"):
+                    try:
+                        st.session_state["sifirlama_eposta"] = kullanici.sifirlama_kodu_iste(
+                            adres, _gonderici(ayar, "Parola sıfırlama"))
+                        st.rerun()
+                    except (kullanici.KullaniciHatasi, eposta.EpostaHatasi) as hata:
+                        st.error(str(hata))
+            return
+        st.info(f"**{bekleyen}** kayıtlıysa 6 haneli kod gönderildi.")
+        with st.form("sifirlama_formu", border=False):
+            kod = st.text_input("Sıfırlama kodu", max_chars=6)
+            yeni = st.text_input("Belirlemek istediğiniz parola", type="password",
+                                 help="En az 8 karakter; harf ve rakam içermeli.")
+            if st.form_submit_button("Parolayı yenile", width="stretch"):
+                try:
+                    st.session_state["kullanici"] = kullanici.parola_sifirla(bekleyen, kod, yeni)
+                    del st.session_state["sifirlama_eposta"]
+                    st.rerun()
+                except kullanici.KullaniciHatasi as hata:
+                    st.error(str(hata))
+        st.button("↩️ Geri dön", on_click=st.session_state.pop, args=("sifirlama_eposta", None))
+
+
 def giris_paneli():
     """Sağ üstteki pencerede isteğe bağlı kullanıcı girişi ve başvuru geçmişi."""
     ad = st.session_state.get("kullanici")
@@ -231,21 +309,31 @@ def giris_paneli():
             parola = st.text_input("Parola", type="password")
             if st.form_submit_button("Giriş yap", type="primary", width="stretch"):
                 oturum_ac(yeni_ad, parola)
-        with s_kayit, st.form("kayit_formu", border=False):
-            yeni_ad = st.text_input("Kullanıcı adı", help="3-32 karakter: harf (Türkçe karakter olmadan), rakam, _ . -")
-            parola = st.text_input("Parola", type="password", help="En az 8 karakter; harf ve rakam içermeli.")
-            tekrar = st.text_input("Parola (tekrar)", type="password")
-            if st.form_submit_button("Hesap oluştur", type="primary", width="stretch"):
-                if parola != tekrar:
-                    st.error("Parolalar aynı değil.")
-                else:
-                    try:
-                        kullanici.kayit_ol(yeni_ad, parola)
-                        oturum_ac(yeni_ad, parola)
-                    except kullanici.KullaniciHatasi as hata:
-                        st.error(str(hata))
+        ayar = _eposta_ayari()
+        with s_giris:
+            if ayar:
+                parola_unuttum(ayar)
+        with s_kayit:
+            if ayar:
+                kayit_dogrulamali(ayar)
+            else:
+                with st.form("kayit_formu", border=False):
+                    yeni_ad = st.text_input("Kullanıcı adı", help="3-32 karakter: harf (Türkçe karakter olmadan), rakam, _ . -")
+                    parola = st.text_input("Parola", type="password", help="En az 8 karakter; harf ve rakam içermeli.")
+                    tekrar = st.text_input("Parola (tekrar)", type="password")
+                    if st.form_submit_button("Hesap oluştur", type="primary", width="stretch"):
+                        if parola != tekrar:
+                            st.error("Parolalar aynı değil.")
+                        else:
+                            try:
+                                kullanici.kayit_ol(yeni_ad, parola)
+                                oturum_ac(yeni_ad, parola)
+                            except kullanici.KullaniciHatasi as hata:
+                                st.error(str(hata))
+                st.caption("E-posta doğrulama bu kurulumda henüz ayarlanmamış.")
         st.caption("🔒 Parola şifrelenmiş özet olarak saklanır. Bu bir akademik prototiptir: gerçek parolanızı kullanmayın; "
-                   "kayıtlar sunucu yeniden başlarsa silinebilir.")
+                   "kayıtlar sunucu yeniden başlarsa silinebilir. E-postanız yalnızca doğrulama ve parola yenileme için "
+                   "saklanır, hesabınızı silince o da silinir.")
         return
     st.write(f"Giriş yapan: **{ad}**")
     kayitlar = kullanici.gecmis(ad)

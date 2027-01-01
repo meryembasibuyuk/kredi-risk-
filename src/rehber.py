@@ -48,6 +48,8 @@ BOLUMLER = [
     ("🔒 Bilgilerim ne oluyor?",
      "- Giriş yapmadan kullanırsanız girdiğiniz bilgiler hesabınıza kaydedilmez.\n"
      "- Giriş yaparsanız yalnızca zaman, risk, karar, istenen tutar ve vade geçmişe yazılır. Parola özet olarak saklanır.\n"
+     "- Kayıt olurken e-postanıza gelen 6 haneli kodu girersiniz; parolanızı unutursanız aynı yolla yenilersiniz "
+     "(gönderici e-posta ayarlı kurulumlarda).\n"
      "- Yapay zekâ özellikleri kullanıldığında sorunuz, sonuç özeti, ses kaydı ya da ekstre görseli **Google Gemini**'ye "
      "gönderilir. Ad, kimlik numarası ve kart numarası paylaşmayın.\n"
      "- Geçmişinizi ya da hesabınızı **Giriş** penceresinden silebilirsiniz."),
